@@ -19,6 +19,86 @@
   background: linear-gradient(rgb(13 16 15 / 0.92) 70%, rgb(13 16 15 / 0));
 }
 
+.top {
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+  max-width: 64rem;
+  margin: 0 auto 0.6rem;
+}
+
+.players {
+  display: flex;
+  flex: 1;
+  gap: 0.35rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex: 1 1 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.5rem;
+    min-width: 0;
+    padding: 0.3rem 0.6rem;
+    border: 2px solid #4a504c;
+    border-radius: 6px;
+  }
+
+  li[aria-current] {
+    border-color: var(--paint);
+    background: var(--paint);
+    color: var(--night);
+  }
+
+  li[aria-current] small {
+    color: inherit;
+  }
+
+  .out {
+    opacity: 0.45;
+  }
+
+  small {
+    color: var(--paint-dim);
+    font-size: 0.875rem;
+  }
+}
+
+.name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.score {
+  font: 400 1.5rem / 1.2 var(--stencil);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.info {
+  flex: none;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  border: 2px solid var(--paint);
+  border-radius: 6px;
+  background: rgb(13 16 15 / 0.72);
+  color: var(--paint);
+  font: 400 1.375rem / 1 var(--stencil);
+  cursor: pointer;
+  pointer-events: auto;
+
+  &:focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+  }
+}
+
 .stats {
   display: flex;
   justify-content: space-between;
@@ -96,7 +176,33 @@
 @media (max-width: 40rem) {
   .stats {
     display: grid;
-    grid-template-columns: repeat(4, auto);
+    grid-template-columns: repeat(3, auto);
+  }
+
+  .info {
+    position: absolute;
+    right: var(--edge);
+    bottom: 0.75rem;
+  }
+
+  .players {
+    gap: 0.25rem;
+  }
+
+  .players li {
+    flex-direction: column;
+    padding: 0.25rem 0.35rem;
+  }
+
+  .name {
+    max-width: 100%;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .score {
+    font-size: 1.25rem;
+    line-height: 1.1;
   }
 
   .stat dd {
@@ -110,11 +216,68 @@
   .box {
     grid-column: 1 / -1;
     display: flex;
+    min-height: 2.75rem;
+    padding-right: 3.75rem;
     align-items: center;
     justify-content: space-between;
 
     dd {
       font-size: 1.25rem;
+    }
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .hud {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1.25rem;
+    align-items: center;
+    padding-block: 0.5rem;
+  }
+
+  .hud .top,
+  .hud .stats {
+    margin: 0;
+  }
+
+  .hud .stats {
+    gap: 1rem;
+  }
+
+  .stat dt {
+    font-size: 0.75rem;
+  }
+
+  .stat dd {
+    font-size: 1.25rem;
+  }
+
+  .stat small {
+    font-size: 0.875rem;
+  }
+
+  .players li {
+    flex-direction: column;
+    padding: 0.15rem 0.5rem;
+  }
+
+  .name {
+    max-width: 100%;
+    font-size: 0.8125rem;
+    line-height: 1.3;
+  }
+
+  .score {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+
+  .title {
+    padding-block: 0.5rem 0;
+
+    h1 {
+      font-size: 2.25rem;
     }
   }
 }

@@ -13,9 +13,15 @@
   }
 
   h2 {
+    outline: 0;
     margin: 0 0 0.75rem;
     font: 400 2.25rem / 1 var(--stencil);
     text-transform: uppercase;
+  }
+
+  h3 {
+    margin: 0 0 0.4rem;
+    font: 400 1.375rem / 1.1 var(--stencil);
   }
 
   p,
@@ -67,7 +73,8 @@
     color: var(--red);
   }
 
-  button {
-    width: 100%;
+  :global(.buttons) {
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+    max-width: none;
   }
 }

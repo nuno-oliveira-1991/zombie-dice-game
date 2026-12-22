@@ -3,6 +3,7 @@ import Controls from './components/Controls/Controls';
 import FlatDice from './components/FlatDice/FlatDice';
 import Hud from './components/Hud/Hud';
 import RulesDialog from './components/RulesDialog/RulesDialog';
+import Setup from './components/Setup/Setup';
 import { useGame } from './game/useGame';
 
 const Scene = lazy(() => import('./scene/Scene'));
@@ -49,6 +50,13 @@ export default function App() {
   const { top, bottom, insets } = useInsets();
   const still = useSyncExternalStore(watchReducedMotion, () => reducedMotion.matches);
 
+  const playing = state.phase !== 'idle';
+  const openRules = () => setRulesOpen(true);
+  const quit = () => {
+    setRulesOpen(false);
+    act('reset');
+  };
+
   return (
     <>
       <div className="stage">
@@ -60,9 +68,21 @@ export default function App() {
           <FlatDice state={state} />
         )}
       </div>
-      <Hud ref={top} state={state} />
-      <Controls ref={bottom} state={state} act={act} onRules={() => setRulesOpen(true)} />
-      <RulesDialog open={rulesOpen} onClose={() => setRulesOpen(false)} />
+      <div ref={top}>
+        <Hud state={state} onRules={openRules} />
+      </div>
+      <div ref={bottom}>
+        {playing ? (
+          <Controls state={state} act={act} />
+        ) : (
+          <Setup onStart={(names) => act('start', { names })} onRules={openRules} />
+        )}
+      </div>
+      <RulesDialog
+        open={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+        onQuit={playing ? quit : null}
+      />
     </>
   );
 }

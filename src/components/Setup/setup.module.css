@@ -1,0 +1,161 @@
+.setup {
+  position: relative;
+  padding: 1.5rem var(--edge) max(1rem, env(safe-area-inset-bottom));
+  background: linear-gradient(rgb(13 16 15 / 0), rgb(13 16 15 / 0.9) 25%);
+  text-align: center;
+
+  p {
+    margin: 0.6rem 0 0.75rem;
+    font-weight: 500;
+    text-wrap: balance;
+  }
+
+  small {
+    display: block;
+    margin-top: 0.75rem;
+    color: var(--paint-dim);
+    font-size: 0.8125rem;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+}
+
+.players {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0;
+  border: 0;
+
+  legend {
+    width: 100%;
+    margin-bottom: 0.5rem;
+    padding: 0;
+    font: 400 1.5rem / 1 var(--stencil);
+  }
+}
+
+.player,
+.add {
+  flex: 0 1 calc(50% - 0.25rem);
+  min-height: 2.75rem;
+  border-radius: 6px;
+}
+
+.player {
+  display: flex;
+  border: 2px solid var(--paint-dim);
+  background: rgb(13 16 15 / 0.85);
+
+  &:focus-within {
+    border-color: var(--yellow);
+  }
+
+  input {
+    flex: 1;
+    width: 0;
+    padding: 0 0.75rem;
+    border: 0;
+    outline: 0;
+    background: none;
+    color: var(--paint);
+    font: inherit;
+    font-size: 1.0625rem;
+    font-weight: 500;
+  }
+
+  input::placeholder {
+    color: var(--paint-dim);
+    opacity: 1;
+  }
+
+  button {
+    width: 2.75rem;
+    border: 0;
+    background: none;
+    color: var(--paint-dim);
+    font: inherit;
+    font-size: 1.375rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+
+  button:hover {
+    color: var(--paint);
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: -3px;
+  }
+}
+
+.add {
+  border: 2px dashed var(--paint-dim);
+  background: rgb(13 16 15 / 0.6);
+  color: var(--paint);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--paint);
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--yellow);
+    outline-offset: 2px;
+  }
+}
+
+@media (min-width: 40rem) {
+  .player,
+  .add {
+    flex-basis: 11.5rem;
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .setup {
+    padding-top: 0.75rem;
+
+    p {
+      margin: 0.35rem 0;
+      font-size: 0.875rem;
+    }
+
+    small {
+      margin-top: 0.4rem;
+      font-size: 0.75rem;
+    }
+  }
+
+  .players {
+    gap: 0.35rem;
+
+    legend {
+      margin-bottom: 0.35rem;
+      font-size: 1.125rem;
+    }
+  }
+
+  .player,
+  .add {
+    flex-basis: 8rem;
+    min-height: 2.5rem;
+  }
+}
+
+@media (max-height: 30rem) and (min-width: 40rem) {
+  .player input {
+    padding-inline: 0.5rem 0;
+    font-size: 1rem;
+  }
+
+  .player button {
+    width: 2rem;
+  }
+}

@@ -36,15 +36,35 @@ body {
   inset: 0;
 }
 
+a {
+  color: inherit;
+  text-underline-offset: 0.15em;
+}
+
+a:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  max-width: 30rem;
+  width: 100%;
+  margin: 0 auto;
+}
+
 .btn {
   min-height: 3.25rem;
-  padding: 0.5rem 1.5rem;
+  padding: 0.5rem 0.75rem;
   border: 2px solid var(--paint);
   border-radius: 6px;
   background: rgb(13 16 15 / 0.72);
   color: var(--paint);
-  font: 400 1.25rem / 1 var(--stencil);
-  letter-spacing: 0.06em;
+  font: 400 clamp(1rem, 4.4vw, 1.25rem) / 1 var(--stencil);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
   transition: opacity 0.15s, transform 0.1s;

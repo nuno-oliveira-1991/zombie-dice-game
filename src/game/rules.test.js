@@ -1,27 +1,47 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_DICE, FACES, MAX_TURNS, faceOf, initialState, reducer } from './rules.js';
+import {
+  ALL_DICE,
+  FACES,
+  MAX_PLAYERS,
+  SOLO_TURNS,
+  cleanNames,
+  currentPlayer,
+  faceOf,
+  initialState,
+  isFinalRound,
+  reducer,
+} from './rules.js';
 
-const zeros = [0, 0, 0];
-const advance = (state, randoms = zeros) =>
-  reducer(state, { type: 'advance', from: state.phase, randoms });
-
-const startGame = () => advance(advance(reducer(initialState, { type: 'start' })));
-const roll = (state, randoms) => advance(reducer(state, { type: 'roll', randoms }));
-const drawAgain = (state) => advance(advance(reducer(state, { type: 'draw' })));
-const endTurn = (state) => reducer(state, { type: 'endTurn' });
-const toNextHand = (state) => advance(advance(state));
-
-const diceInPlay = (s) => [...s.box, ...s.hand, ...s.brainDice, ...s.shotDice];
-const assertAllDicePresent = (state) =>
-  assert.deepEqual(
-    diceInPlay(state).map((d) => d.id).sort(),
-    ALL_DICE.map((d) => d.id).sort(),
-  );
-
-const BRAINS = zeros;
+const BRAINS = [0, 0, 0];
 const SHOTS = [0.99, 0.99, 0.99];
 const ESCAPES = [0.6, 0.6, 0.6];
+
+const advance = (state, randoms = BRAINS) =>
+  reducer(state, { type: 'advance', from: state.phase, randoms });
+const toHand = (state) => advance(advance(state));
+const start = (...names) => toHand(reducer(initialState, { type: 'start', names }));
+const roll = (state, randoms) => advance(reducer(state, { type: 'roll', randoms }));
+const draw = (state) => reducer(state, { type: 'draw' });
+const drawAgain = (state) => toHand(draw(state));
+const endTurn = (state) => reducer(state, { type: 'endTurn' });
+const scores = (state) => state.players.map(({ score }) => score);
+
+const withScores = (state, values) => ({
+  ...state,
+  players: state.players.map((player, i) => ({ ...player, score: values[i] })),
+});
+
+const takeTurn = (state, randoms) => {
+  const next = endTurn(roll(state, randoms));
+  return next.phase === 'clearing' ? toHand(next) : next;
+};
+
+const assertAllDicePresent = (state) =>
+  assert.deepEqual(
+    [...state.box, ...state.hand, ...state.brainDice, ...state.shotDice].map((d) => d.id).sort(),
+    ALL_DICE.map((d) => d.id).sort(),
+  );
 
 test('the box holds 6 green, 4 yellow and 3 red dice with six faces each', () => {
   const count = (color) => ALL_DICE.filter((d) => d.color === color).length;
@@ -29,86 +49,164 @@ test('the box holds 6 green, 4 yellow and 3 red dice with six faces each', () =>
   Object.values(FACES).forEach((faces) => assert.equal(faces.length, 6));
 });
 
-test('starting a game deals three dice on turn 1', () => {
-  const state = startGame();
+test('names are trimmed, shortened, given a default and limited to the player maximum', () => {
+  assert.deepEqual(cleanNames(['  Ana ', '', 'A very long zombie name']), [
+    'Ana',
+    'Player 2',
+    'A very long',
+  ]);
+  assert.equal(cleanNames(Array(9).fill('')).length, MAX_PLAYERS);
+});
+
+test('a game needs at least one player', () => {
+  assert.equal(reducer(initialState, { type: 'start', names: [] }), initialState);
+  assert.equal(reducer(initialState, { type: 'start' }), initialState);
+});
+
+test('starting a game deals three dice to the first player', () => {
+  const state = start('Ana', 'Rui');
   assert.equal(state.phase, 'drawn');
-  assert.equal(state.turn, 1);
+  assert.equal(state.round, 1);
+  assert.equal(currentPlayer(state).name, 'Ana');
   assert.equal(state.hand.length, 3);
   assert.equal(state.box.length, 10);
 });
 
-test('brains only score when the turn is ended', () => {
-  const rolled = roll(startGame(), BRAINS);
+test('ending a turn banks the brains and passes the dice to the next player', () => {
+  const rolled = roll(start('Ana', 'Rui'), BRAINS);
   assert.equal(rolled.brains, 3);
-  assert.equal(rolled.score, 0);
+  assert.deepEqual(scores(rolled), [0, 0]);
   const next = endTurn(rolled);
-  assert.equal(next.score, 3);
+  assert.deepEqual(scores(next), [3, 0]);
   assert.equal(next.brains, 0);
-  assert.equal(next.turn, 2);
+  assert.equal(next.round, 1);
+  assert.equal(currentPlayer(next).name, 'Rui');
+  const later = takeTurn(toHand(next), ESCAPES);
+  assert.equal(later.round, 2);
+  assert.equal(currentPlayer(later).name, 'Ana');
 });
 
-test('three shots lose the brains of that turn', () => {
-  const state = roll(drawAgain(roll(startGame(), BRAINS)), SHOTS);
+test('three shots end the turn without scoring', () => {
+  const state = roll(drawAgain(roll(start('Ana', 'Rui'), BRAINS)), SHOTS);
   assert.equal(state.phase, 'busted');
   assert.equal(endTurn(state), state);
   const next = advance(state);
-  assert.equal(next.score, 0);
-  assert.equal(next.turn, 2);
+  assert.deepEqual(scores(next), [0, 0]);
+  assert.equal(currentPlayer(next).name, 'Rui');
 });
 
-test('escapes go back into the box, brains and shots stay out', () => {
-  const escaped = reducer(roll(startGame(), ESCAPES), { type: 'draw' });
-  assert.equal(escaped.box.length, 13);
-  const mixed = reducer(roll(startGame(), [0, 0.6, 0.99]), { type: 'draw' });
-  assert.equal(mixed.box.length, 11);
-  assert.equal(faceOf(mixed.brainDice[0]), 'brain');
-  assert.equal(faceOf(mixed.shotDice[0]), 'shot');
+test('footprints stay in the hand and are rolled again', () => {
+  const rolled = roll(start('Ana'), [0, 0.6, 0.99]);
+  const runner = rolled.hand[1];
+  const sorted = draw(rolled);
+  assert.deepEqual(sorted.hand, [runner]);
+  assert.equal(sorted.box.length, 10);
+  assert.equal(faceOf(sorted.brainDice[0]), 'brain');
+  assert.equal(faceOf(sorted.shotDice[0]), 'shot');
+  const next = toHand(sorted);
+  assert.equal(next.hand.length, 3);
+  assert.equal(next.hand[0].id, runner.id);
+  assert.equal(next.box.length, 8);
 });
 
-test('reaching 13 brains wins, and the next game starts clean on turn 1', () => {
-  let state = startGame();
-  for (let i = 0; i < 4; i++) state = toNextHand(endTurn(roll(state, BRAINS)));
-  assert.equal(state.score, 12);
-  state = endTurn(roll(state, BRAINS));
-  assert.equal(state.phase, 'won');
-  const again = reducer(state, { type: 'start' });
-  assert.equal(again.turn, 1);
-  assert.equal(again.score, 0);
-  assertAllDicePresent(again);
-});
-
-test('the game is lost after ten turns without 13 brains', () => {
-  let state = startGame();
-  for (let i = 1; i < MAX_TURNS; i++) state = toNextHand(endTurn(roll(state, ESCAPES)));
-  assert.equal(state.turn, MAX_TURNS);
-  assert.equal(endTurn(roll(state, ESCAPES)).phase, 'lost');
+test('three footprints are rolled again without drawing new dice', () => {
+  const rolled = roll(start('Ana'), ESCAPES);
+  const next = drawAgain(rolled);
+  assert.deepEqual(next.hand, rolled.hand);
+  assert.equal(next.box.length, 10);
 });
 
 test('an almost empty box is refilled with the brain dice', () => {
-  let state = startGame();
+  let state = start('Ana');
   for (let i = 0; i < 3; i++) state = drawAgain(roll(state, BRAINS));
   assert.equal(state.box.length, 1);
-  const { brains } = roll(state, BRAINS);
-  const refilled = drawAgain(roll(state, BRAINS));
+  const rolled = roll(state, BRAINS);
+  const refilled = drawAgain(rolled);
   assert.equal(refilled.hand.length, 3);
-  assert.equal(refilled.brains, brains);
+  assert.equal(refilled.brains, rolled.brains);
   assertAllDicePresent(refilled);
 });
 
-test('clicks and stale timers in the wrong phase do nothing', () => {
-  const state = startGame();
-  assert.equal(endTurn(state), state);
-  assert.equal(reducer(state, { type: 'draw' }), state);
-  assert.equal(reducer(state, { type: 'advance', from: 'rolling', randoms: zeros }), state);
+test('the round is finished after a player reaches 13, and the most brains win', () => {
+  let state = withScores(start('Ana', 'Rui', 'Eva'), [5, 12, 11]);
+  state = takeTurn(state, ESCAPES);
+  assert.equal(isFinalRound(state), false);
+  state = takeTurn(state, [0, 0.6, 0.6]);
+  assert.equal(isFinalRound(state), true);
+  assert.equal(currentPlayer(state).name, 'Eva');
+  state = takeTurn(state, BRAINS);
+  assert.equal(state.phase, 'won');
+  assert.equal(state.winner, 2);
+  assert.deepEqual(scores(state), [5, 13, 14]);
 });
 
-test('no dice are lost or duplicated in random play', () => {
-  const randoms = () => [Math.random(), Math.random(), Math.random()];
-  let state = initialState;
-  for (let i = 0; i < 20000; i++) {
-    const type = ['start', 'draw', 'roll', 'endTurn', 'advance'][Math.floor(Math.random() * 5)];
-    state = reducer(state, { type, from: state.phase, randoms: randoms() });
-    assertAllDicePresent(state);
-    assert.ok(state.turn <= MAX_TURNS);
+test('only the tied leaders play tiebreaker rounds, until one is ahead', () => {
+  let state = withScores(start('Ana', 'Rui', 'Eva'), [10, 4, 10]);
+  state = takeTurn(state, BRAINS);
+  state = takeTurn(state, BRAINS);
+  state = takeTurn(state, BRAINS);
+  assert.equal(state.tiebreak, true);
+  assert.deepEqual(state.order, [0, 2]);
+  state = takeTurn(state, BRAINS);
+  assert.equal(currentPlayer(state).name, 'Eva');
+  state = takeTurn(state, BRAINS);
+  assert.equal(state.tiebreak, true);
+  assert.equal(state.phase, 'drawn');
+  state = takeTurn(state, BRAINS);
+  state = takeTurn(state, ESCAPES);
+  assert.equal(state.phase, 'won');
+  assert.equal(state.winner, 0);
+});
+
+test('the winner starts the rematch with everybody back at zero', () => {
+  let state = withScores(start('Ana', 'Rui', 'Eva'), [0, 12, 0]);
+  state = takeTurn(state, ESCAPES);
+  state = takeTurn(state, BRAINS);
+  state = takeTurn(state, ESCAPES);
+  assert.equal(state.winner, 1);
+  const again = reducer(state, { type: 'start' });
+  assert.deepEqual(scores(again), [0, 0, 0]);
+  assert.deepEqual(again.order, [1, 2, 0]);
+  assert.equal(again.round, 1);
+  assert.equal(again.winner, null);
+  assertAllDicePresent(again);
+});
+
+test('a solo game is won at 13 brains and lost after ten turns', () => {
+  const won = takeTurn(withScores(start('Ana'), [10]), BRAINS);
+  assert.equal(won.phase, 'won');
+  let state = start('Ana');
+  for (let i = 1; i < SOLO_TURNS; i++) state = takeTurn(state, ESCAPES);
+  assert.equal(state.round, SOLO_TURNS);
+  assert.equal(takeTurn(state, ESCAPES).phase, 'lost');
+});
+
+test('clicks and stale timers in the wrong phase do nothing', () => {
+  const state = start('Ana');
+  assert.equal(endTurn(state), state);
+  assert.equal(draw(state), state);
+  assert.equal(reducer(state, { type: 'start', names: ['Rui'] }), state);
+  assert.equal(reducer(state, { type: 'advance', from: 'rolling', randoms: BRAINS }), state);
+  assert.equal(reducer(state, { type: 'reset' }), initialState);
+});
+
+test('no dice are lost and every hand is full in random play', () => {
+  const types = ['start', 'draw', 'draw', 'roll', 'roll', 'endTurn', 'advance', 'advance'];
+  let finished = 0;
+  for (let count = 1; count <= MAX_PLAYERS; count++) {
+    let state = reducer(initialState, { type: 'start', names: Array(count).fill('') });
+    for (let i = 0; i < 20000; i++) {
+      const type = types[Math.floor(Math.random() * types.length)];
+      const before = state.phase;
+      state = reducer(state, {
+        type,
+        from: state.phase,
+        randoms: [Math.random(), Math.random(), Math.random()],
+      });
+      if (state.phase === 'won' && before !== 'won') finished += 1;
+      if (state.phase === 'drawn') assert.equal(state.hand.length, 3);
+      assertAllDicePresent(state);
+    }
   }
+  assert.ok(finished > 0);
 });

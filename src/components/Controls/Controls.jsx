@@ -1,80 +1,109 @@
-import { canDraw, canEndTurn, canRoll, canStart, faceOf } from '../../game/rules';
+import {
+  WINNING_SCORE,
+  canDraw,
+  canEndTurn,
+  canRoll,
+  countFace,
+  currentIndex,
+  currentPlayer,
+  isFinalRound,
+  isOver,
+  isSolo,
+} from '../../game/rules';
 import style from './controls.module.css';
+
+const FACE_WORDS = { brain: 'brain', escape: 'footprint', shot: 'shot' };
 
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-function describeRoll(hand) {
-  return ['brain', 'escape', 'shot']
-    .map((face) => [hand.filter((die) => faceOf(die) === face).length, face])
+const describeRoll = (hand) =>
+  Object.entries(FACE_WORDS)
+    .map(([face, word]) => [countFace(hand, face), word])
     .filter(([count]) => count > 0)
-    .map(([count, face]) => plural(count, face))
+    .map(([count, word]) => plural(count, word))
     .join(', ');
+
+function describeChase(state) {
+  if (!isFinalRound(state) && !state.tiebreak) return '';
+  const rivals = state.order.filter((i) => i !== currentIndex(state));
+  const best = Math.max(...rivals.map((i) => state.players[i].score));
+  const missing = best - currentPlayer(state).score - state.brains;
+  if (missing > 0) return ` ${plural(missing, 'more brain')} to tie.`;
+  return missing === 0 ? ' Tied for the lead.' : ' In the lead.';
 }
 
-function describe({ phase, hand, brains, score, turn }) {
+function describe(state) {
+  const { phase, hand, brains, round, winner } = state;
+  const { name, score } = isOver(state) ? state.players[winner ?? 0] : currentPlayer(state);
+  const address = isSolo(state) ? '' : `${name}: `;
   switch (phase) {
-    case 'idle':
-      return 'Eat 13 brains in 10 turns. Three shots end your turn.';
+    case 'clearing':
+      return isSolo(state) ? 'Next turn…' : `${name}, it is your turn.`;
     case 'drawn':
-      return 'Three dice in hand.';
+      return `${address}three dice in hand.${describeChase(state)}`;
     case 'rolling':
-      return 'Rolling dice…';
+      return `${address}rolling dice…`;
     case 'rolled':
-      return `You rolled ${describeRoll(hand)}.`;
+      return `${address}${describeRoll(hand)}.${describeChase(state)}`;
     case 'busted':
-      return brains > 0 ? `You have been shot. ${plural(brains, 'brain')} lost.` : 'You have been shot.';
+      return brains > 0
+        ? `${address}shot three times. ${plural(brains, 'brain')} lost.`
+        : `${address}shot three times.`;
     case 'won':
-      return `You ate ${plural(score, 'brain')} in ${plural(turn, 'turn')}.`;
+      return isSolo(state)
+        ? `You ate ${plural(score, 'brain')} in ${plural(round, 'turn')}.`
+        : `${plural(score, 'brain')} eaten in ${plural(round, 'round')}.`;
     case 'lost':
-      return `You ate ${plural(score, 'brain')}. You needed 13.`;
+      return `You ate ${plural(score, 'brain')}. You needed ${WINNING_SCORE}.`;
     default:
-      return 'Drawing dice…';
+      return `${address}drawing dice…`;
   }
 }
 
-const HEADLINES = { won: 'Victory', lost: 'Game over' };
-
-function primaryAction(state) {
-  if (canStart(state)) return ['PLAY', 'start'];
-  if (canDraw(state) || state.phase === 'sorting') return ['DRAW', 'draw'];
-  return ['ROLL', 'roll'];
+function headlineOf(state) {
+  if (state.phase === 'lost') return 'Game over';
+  if (state.phase !== 'won') return null;
+  return isSolo(state) ? 'Victory' : `${state.players[state.winner].name} wins`;
 }
 
-export default function Controls({ ref, state, act, onRules }) {
-  const [label, action] = primaryAction(state);
-  const ready = canStart(state) || canDraw(state) || canRoll(state);
-  const mayEndTurn = canEndTurn(state);
-  const headline = HEADLINES[state.phase];
+function buttonsOf(state) {
+  if (isOver(state)) {
+    return [
+      { label: 'PLAY AGAIN', action: 'start', ready: true },
+      { label: 'NEW PLAYERS', action: 'reset', ready: true },
+    ];
+  }
+  const drawing = canDraw(state) || state.phase === 'sorting';
+  return [
+    drawing
+      ? { label: 'DRAW', action: 'draw', ready: canDraw(state) }
+      : { label: 'ROLL', action: 'roll', ready: canRoll(state) },
+    { label: 'END TURN', action: 'endTurn', ready: canEndTurn(state) },
+  ];
+}
+
+export default function Controls({ state, act }) {
+  const headline = headlineOf(state);
 
   return (
-    <footer ref={ref} className={style.controls}>
+    <footer className={style.controls}>
       <div role="status" className={style.status}>
         {headline && <h2>{headline}</h2>}
         <p>{describe(state)}</p>
       </div>
-      <div className={style.buttons}>
-        <button
-          type="button"
-          className="btn primary"
-          aria-disabled={!ready}
-          onClick={() => ready && act(action)}
-        >
-          {label}
-        </button>
-        {canStart(state) ? (
-          <button type="button" className="btn" onClick={onRules}>
-            RULES
-          </button>
-        ) : (
+      <div className="buttons">
+        {buttonsOf(state).map(({ label, action, ready }, i) => (
           <button
+            key={i}
             type="button"
-            className="btn"
-            aria-disabled={!mayEndTurn}
-            onClick={() => mayEndTurn && act('endTurn')}
+            className={i === 0 ? 'btn primary' : 'btn'}
+            aria-disabled={!ready}
+            autoFocus={i === 0}
+            onClick={() => ready && act(action)}
           >
-            END TURN
+            {label}
           </button>
-        )}
+        ))}
       </div>
     </footer>
   );

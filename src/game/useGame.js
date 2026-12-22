@@ -24,6 +24,6 @@ export function useGame() {
     return () => clearTimeout(timer);
   }, [phase]);
 
-  const act = useCallback((type) => dispatch({ type, randoms: randoms() }), []);
+  const act = useCallback((type, payload) => dispatch({ ...payload, type, randoms: randoms() }), []);
   return [state, act];
 }

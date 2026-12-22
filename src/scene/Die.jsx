@@ -69,6 +69,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
     const { duration, stagger } = TIMING[kind];
     motion.current = {
       place,
+      fromPlace: previous?.place,
       kind,
       from,
       to,
@@ -82,7 +83,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
 
   useFrame(() => {
     const { position, quaternion, scale } = mesh.current;
-    const { kind, from, to, start, duration, roll } = motion.current;
+    const { kind, fromPlace, from, to, start, duration, roll } = motion.current;
     const now = performance.now();
     motion.current.shown = true;
     const t = duration === 0 ? 1 : clamp01((now - start) / duration);
@@ -97,7 +98,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
     } else {
       const arc = 4 * eased * (1 - eased);
       position.lerpVectors(from.position, to.position, eased);
-      const crossesRim = kind === 'deal' || place === 'cup';
+      const crossesRim = fromPlace === 'cup' || place === 'cup';
       if (kind !== 'settle') position.y += arc * (crossesRim ? 1.9 : 0.5);
       quaternion.slerpQuaternions(from.quaternion, place === 'hover' ? hoverSpin : to.quaternion, eased);
       if (place === 'hover' && !still) position.y += Math.sin(now * 0.002 + slot) * 0.06 * eased;
