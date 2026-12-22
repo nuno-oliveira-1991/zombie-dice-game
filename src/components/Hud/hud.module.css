@@ -1,0 +1,120 @@
+.hud,
+.title {
+  position: relative;
+  pointer-events: none;
+  padding: max(1rem, env(safe-area-inset-top)) var(--edge) 0.75rem;
+}
+
+.title {
+  text-align: center;
+
+  h1 {
+    margin: 0;
+    font: 400 clamp(2.75rem, 11vw, 6rem) / 1 var(--stencil);
+    text-transform: uppercase;
+  }
+}
+
+.hud {
+  background: linear-gradient(rgb(13 16 15 / 0.92) 70%, rgb(13 16 15 / 0));
+}
+
+.stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  max-width: 64rem;
+  margin: 0 auto;
+}
+
+.stat {
+  dt {
+    color: var(--paint-dim);
+    font-size: 0.875rem;
+    line-height: 1.3;
+  }
+
+  dd {
+    margin: 0;
+    font: 400 2rem / 1.1 var(--stencil);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  small {
+    color: var(--paint-dim);
+    font-size: 1.125rem;
+  }
+
+  .green {
+    color: var(--green);
+  }
+
+  .red {
+    color: var(--red);
+  }
+}
+
+.box dd {
+  display: flex;
+  gap: 0.9rem;
+}
+
+.count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+
+  i {
+    width: 0.9rem;
+    height: 0.9rem;
+    border-radius: 3px;
+  }
+}
+
+.greenDie {
+  background: var(--green);
+}
+
+.yellowDie {
+  background: var(--yellow);
+}
+
+.redDie {
+  background: var(--red);
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+  }
+
+  .stat dd {
+    font-size: 1.625rem;
+  }
+
+  .stat small {
+    font-size: 1rem;
+  }
+
+  .box {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    dd {
+      font-size: 1.25rem;
+    }
+  }
+}

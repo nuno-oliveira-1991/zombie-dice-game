@@ -1,0 +1,81 @@
+import { Matrix4, Quaternion, Vector3 } from 'three';
+
+export const DIE_SIZE = 1;
+export const DIE_RADIUS = 0.13;
+
+const SIDES = [
+  [[1, 0, 0], [0, 1, 0]],
+  [[-1, 0, 0], [0, 1, 0]],
+  [[0, 1, 0], [0, 0, -1]],
+  [[0, -1, 0], [0, 0, 1]],
+  [[0, 0, 1], [0, 1, 0]],
+  [[0, 0, -1], [0, 1, 0]],
+].map(([normal, up]) => ({ normal: new Vector3(...normal), up: new Vector3(...up) }));
+
+const Y_AXIS = new Vector3(0, 1, 0);
+
+const basis = (normal, up) =>
+  new Matrix4().makeBasis(new Vector3().crossVectors(up, normal), up, normal);
+
+const FACE_UP = SIDES.map(({ normal, up }) =>
+  new Quaternion().setFromRotationMatrix(
+    basis(Y_AXIS, new Vector3(0, 0, -1)).multiply(basis(normal, up).transpose()),
+  ),
+);
+
+export const faceUp = (faceIndex, yaw = 0) =>
+  new Quaternion().setFromAxisAngle(Y_AXIS, yaw).multiply(FACE_UP[faceIndex]);
+
+export function restHeight({ x, y, z, w }) {
+  const spread =
+    Math.abs(2 * (x * y + w * z)) + Math.abs(1 - 2 * (x * x + z * z)) + Math.abs(2 * (y * z - w * x));
+  return (DIE_SIZE / 2 - DIE_RADIUS) * spread + DIE_RADIUS;
+}
+
+export const clamp01 = (t) => Math.min(1, Math.max(0, t));
+export const smooth = (t) => t * t * (3 - 2 * t);
+
+const BOUNCES = [
+  { from: 0.27, to: 0.54, height: 0.85 },
+  { from: 0.54, to: 0.72, height: 0.25 },
+];
+
+function bounceHeight(t, drop) {
+  const first = BOUNCES[0].from;
+  if (t < first) {
+    const s = t / first;
+    return drop * (1 - s * s) + 1.4 * s * (1 - s);
+  }
+  const hop = BOUNCES.find(({ to }) => t < to);
+  if (!hop) return 0;
+  const s = (t - hop.from) / (hop.to - hop.from);
+  return hop.height * 4 * s * (1 - s);
+}
+
+export function createRoll(from, fromQuaternion, to, toQuaternion) {
+  const travel = new Vector3(to.x - from.x, 0, to.z - from.z).normalize();
+  return {
+    from,
+    fromQuaternion,
+    to,
+    toQuaternion,
+    axis: new Vector3().crossVectors(Y_AXIS, travel),
+    angle: 11 + Math.random() * 3,
+    drop: from.y - restHeight(fromQuaternion),
+  };
+}
+
+const spin = new Quaternion();
+
+export function rollPose(t, roll, position, quaternion) {
+  const left = 1 - t;
+  const remaining = 0.3 * left + 0.7 * left * left;
+  spin.setFromAxisAngle(roll.axis, -remaining * roll.angle);
+  quaternion.copy(spin).multiply(roll.toQuaternion);
+  if (t < 0.22) {
+    spin.copy(roll.fromQuaternion).slerp(quaternion, smooth(t / 0.22));
+    quaternion.copy(spin);
+  }
+  position.lerpVectors(roll.to, roll.from, remaining);
+  position.y = restHeight(quaternion) + bounceHeight(t, roll.drop);
+}

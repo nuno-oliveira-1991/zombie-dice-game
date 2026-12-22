@@ -1,49 +1,80 @@
-html, body {
+:root {
+  color-scheme: dark;
+  --night: #0d100f;
+  --paint: #ece8dc;
+  --paint-dim: #b3b1a7;
+  --green: #35f04a;
+  --yellow: #ffd51f;
+  --red: #ff5a4a;
+  --stencil: 'Saira Stencil One', 'Arial Narrow', sans-serif;
+  --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
   margin: 0;
-  padding: 0;
-  height: -webkit-fill-available;
-  background-color: rgb(41, 40, 40);
-  display: flex;
-  justify-content: center;
+  background: var(--night);
+  color: var(--paint);
+  font-family: 'Saira Variable', system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.5;
 }
 
 #root {
   position: fixed;
-  height: 100%;
-  width: 100%;
-  margin: 0;
-  max-width: 1600px;
-  box-sizing: border-box;
-  font-family: 'Poppins', sans-serif;
-  color: rgb(245, 245, 247);
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
-::-webkit-scrollbar {
-  width: 0;
-  background: transparent;  
+.stage {
+  position: absolute;
+  inset: 0;
 }
 
 .btn {
-  border: none;
-  color: rgb(211, 211, 211);
-  background-color: rgb(109, 109, 109);
-  height: 3em;
-  width: 50%;
-  border-radius: 24px;
-  letter-spacing: 0.8em;
+  min-height: 3.25rem;
+  padding: 0.5rem 1.5rem;
+  border: 2px solid var(--paint);
+  border-radius: 6px;
+  background: rgb(13 16 15 / 0.72);
+  color: var(--paint);
+  font: 400 1.25rem / 1 var(--stencil);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 0.15s, transform 0.1s;
 }
 
-@media screen and (max-width: 1000px) {
-
-  #root::-webkit-scrollbar {
-    display: none;
-  }
+.btn.primary {
+  background: var(--paint);
+  color: var(--night);
 }
 
-@media only screen and (max-width: 900px) {
+.btn:hover:not([aria-disabled='true']) {
+  filter: brightness(1.15);
+}
+
+.btn:active:not([aria-disabled='true']) {
+  transform: translateY(2px);
+}
+
+.btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--yellow);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
   .btn {
-    width: 100%;
-    border-radius: 12px;
-    font-size: 60%;
+    transition: none;
   }
 }

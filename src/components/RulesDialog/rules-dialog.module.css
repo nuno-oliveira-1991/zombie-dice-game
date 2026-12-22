@@ -1,0 +1,73 @@
+.dialog {
+  width: min(34rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.5rem;
+  overflow-y: auto;
+  border: 2px solid var(--paint);
+  border-radius: 8px;
+  background: #1a1e1c;
+  color: var(--paint);
+
+  &::backdrop {
+    background: rgb(5 7 6 / 0.75);
+  }
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font: 400 2.25rem / 1 var(--stencil);
+    text-transform: uppercase;
+  }
+
+  p,
+  ol {
+    margin: 0 0 1rem;
+  }
+
+  ol {
+    padding-left: 1.25rem;
+  }
+
+  li {
+    margin-bottom: 0.4rem;
+  }
+
+  table {
+    width: 100%;
+    margin-bottom: 1.5rem;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  th,
+  td {
+    padding: 0.4rem 0;
+    border-bottom: 1px solid #3a403c;
+    text-align: right;
+    font-weight: 500;
+  }
+
+  th:first-child {
+    text-align: left;
+  }
+
+  thead th {
+    color: var(--paint-dim);
+    font-size: 0.875rem;
+  }
+
+  .green {
+    color: var(--green);
+  }
+
+  .yellow {
+    color: var(--yellow);
+  }
+
+  .red {
+    color: var(--red);
+  }
+
+  button {
+    width: 100%;
+  }
+}

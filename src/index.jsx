@@ -1,21 +1,12 @@
-import React from 'react';
+import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
-import { GameStatsContextProvider } from './contexts/GameStatsContext';
-import Home from './pages/Home/Home';
+import '@fontsource/saira-stencil-one/latin.css';
+import '@fontsource-variable/saira/index.css';
+import './styles.css';
+import App from './App';
 
-const App = () => {
-  return (
-    <GameStatsContextProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />} />
-        </Routes>
-      </BrowserRouter>
-    </GameStatsContextProvider>
-  );
-};
-
-const rootElement = document.getElementById('root');
-const root = createRoot(rootElement);
-root.render(<App />);
+createRoot(document.getElementById('root')).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);
