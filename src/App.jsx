@@ -4,6 +4,7 @@ import FlatDice from './components/FlatDice/FlatDice';
 import Hud from './components/Hud/Hud';
 import RulesDialog from './components/RulesDialog/RulesDialog';
 import Setup from './components/Setup/Setup';
+import { canRoll } from './game/rules';
 import { useGame } from './game/useGame';
 
 const Scene = lazy(() => import('./scene/Scene'));
@@ -45,7 +46,7 @@ function useInsets() {
 }
 
 export default function App() {
-  const [state, act] = useGame();
+  const [state, act, throwDice] = useGame();
   const [rulesOpen, setRulesOpen] = useState(false);
   const { top, bottom, insets } = useInsets();
   const still = useSyncExternalStore(watchReducedMotion, () => reducedMotion.matches);
@@ -59,10 +60,10 @@ export default function App() {
 
   return (
     <>
-      <div className="stage">
+      <div className={canRoll(state) ? 'stage grabbable' : 'stage'}>
         {hasWebGL ? (
           <Suspense fallback={null}>
-            <Scene state={state} insets={insets} still={still} />
+            <Scene state={state} insets={insets} still={still} onThrow={throwDice} />
           </Suspense>
         ) : (
           <FlatDice state={state} />
@@ -73,7 +74,7 @@ export default function App() {
       </div>
       <div ref={bottom}>
         {playing ? (
-          <Controls state={state} act={act} />
+          <Controls state={state} act={act} throwable={hasWebGL} />
         ) : (
           <Setup onStart={(names) => act('start', { names })} onRules={openRules} />
         )}

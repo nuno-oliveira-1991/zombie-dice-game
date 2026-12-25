@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect, useMemo, useRef } from 'react';
+import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
   Color,
@@ -11,10 +11,12 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_DICE, FACES } from '../game/rules';
+import { ALL_DICE, FACES, canRoll } from '../game/rules';
 import Die from './Die';
+import Grab from './Grab';
 import Street from './Street';
-import { chooseLayout, framePoints } from './layout';
+import { createGrip } from './grip';
+import { HOLD_HEIGHT, chooseLayout, framePoints } from './layout';
 import { DIE_RADIUS, DIE_SIZE } from './motion';
 import { DIE_COLORS, createFaceTexture } from './textures';
 
@@ -66,7 +68,7 @@ function locateDice({ phase, box, hand, brainDice, shotDice }) {
   return located;
 }
 
-function Dice({ state, layout, still }) {
+function Dice({ state, layout, still, grip }) {
   const textures = useLoader(TextureLoader, SYMBOL_URLS);
   const materials = useMemo(() => createMaterials(textures.map((t) => t.image)), [textures]);
   const located = locateDice(state);
@@ -83,6 +85,7 @@ function Dice({ state, layout, still }) {
         geometry={dieGeometry}
         materials={materials[color]}
         still={still}
+        grip={grip}
       />
     );
   });
@@ -185,8 +188,9 @@ function StreetLamp({ phase }) {
   );
 }
 
-function World({ state, insets, still }) {
+function World({ state, insets, still, onThrow }) {
   use(fontReady);
+  const [grip] = useState(createGrip);
   const width = useThree((three) => three.size.width);
   const height = useThree((three) => three.size.height);
   const layout = chooseLayout(width, height);
@@ -197,12 +201,13 @@ function World({ state, insets, still }) {
       <hemisphereLight args={['#a9c4d6', '#1b1d1a', 0.55]} />
       <StreetLamp phase={state.phase} />
       <Street layout={layout} />
-      <Dice state={state} layout={layout} still={still} />
+      <Dice state={state} layout={layout} still={still} grip={grip} />
+      <Grab grip={grip} ready={canRoll(state)} height={HOLD_HEIGHT} onThrow={onThrow} />
     </>
   );
 }
 
-export default function Scene({ state, insets, still }) {
+export default function Scene({ state, insets, still, onThrow }) {
   return (
     <Canvas
       shadows="percentage"
@@ -214,7 +219,7 @@ export default function Scene({ state, insets, still }) {
       <color attach="background" args={[NIGHT]} />
       <fog attach="fog" args={[NIGHT, 20, 40]} />
       <Suspense fallback={null}>
-        <World state={state} insets={insets} still={still} />
+        <World state={state} insets={insets} still={still} onThrow={onThrow} />
       </Suspense>
     </Canvas>
   );

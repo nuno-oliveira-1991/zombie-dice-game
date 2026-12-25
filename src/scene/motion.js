@@ -52,15 +52,28 @@ function bounceHeight(t, drop) {
   return hop.height * 4 * s * (1 - s);
 }
 
-export function createRoll(from, fromQuaternion, to, toQuaternion) {
-  const travel = new Vector3(to.x - from.x, 0, to.z - from.z).normalize();
+const LAUNCH = 1.7;
+
+export function createRoll(from, fromQuaternion, to, toQuaternion, thrown = null) {
+  const path = new Vector3(to.x - from.x, 0, to.z - from.z);
+  const push = new Vector3();
+  const travel = path.clone();
+  if (thrown) {
+    push.set(thrown.x, 0, thrown.z).addScaledVector(path, -LAUNCH);
+    travel.x += thrown.x * 0.25;
+    travel.z += thrown.z * 0.25;
+  }
+  if (travel.lengthSq() < 1e-6) travel.set(0, 0, -1);
+  travel.normalize();
   return {
     from,
     fromQuaternion,
     to,
     toQuaternion,
+    push,
+    thrown: Boolean(thrown),
     axis: new Vector3().crossVectors(Y_AXIS, travel),
-    angle: 11 + Math.random() * 3,
+    angle: 11 + Math.random() * 3 + push.length() * 0.2,
     drop: from.y - restHeight(fromQuaternion),
   };
 }
@@ -76,6 +89,6 @@ export function rollPose(t, roll, position, quaternion) {
     spin.copy(roll.fromQuaternion).slerp(quaternion, smooth(t / 0.22));
     quaternion.copy(spin);
   }
-  position.lerpVectors(roll.to, roll.from, remaining);
+  position.lerpVectors(roll.to, roll.from, remaining).addScaledVector(roll.push, t * left * left);
   position.y = restHeight(quaternion) + bounceHeight(t, roll.drop);
 }

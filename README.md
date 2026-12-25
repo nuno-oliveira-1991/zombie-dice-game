@@ -40,6 +40,8 @@ You are a zombie, and every die is a victim. The bucket holds 13 dice:
 4. The third shot ends your turn, and its brains are lost.
 5. When a player banks 13 or more brains, the round is played to its end. The most brains win, and tied leaders play extra rounds.
 
+To roll, drag the dice with the mouse or a finger to shake them and let go to throw, or press ROLL. The movement is mixed into the random numbers, so your throw changes the result, but the odds of each face stay the same.
+
 The rules follow the [official rulebook](https://www.sjgames.com/dice/zombiedice/img/ZDRules_English.pdf) and [FAQ](https://sjgames.com/dice/zombiedice/faq.html). The solo challenge, 13 brains in 10 turns, is an addition of this version.
 
 ## Development

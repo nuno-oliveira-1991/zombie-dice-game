@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Quaternion, Vector3 } from 'three';
-import { pilePosition, slotPosition } from './layout';
+import { HOLD_HEIGHT, holdPoint, landingShift, pilePosition, rebound, slotPosition } from './layout';
 import { clamp01, createRoll, faceUp, restHeight, rollPose, smooth } from './motion';
 
 const ASIDE_SCALE = 0.8;
@@ -46,9 +46,36 @@ const TIMING = {
   settle: { duration: 300, stagger: 0 },
 };
 
-const hoverSpin = new Quaternion();
+const THROW_MS = 1370;
+const RETURN_MS = 300;
 
-export default function Die({ die, place, slot, layout, geometry, materials, still }) {
+const HOLD = [
+  { x: -0.75, y: 0, z: 0.25, grip: 15 },
+  { x: 0, y: 0.35, z: -0.75, grip: 12 },
+  { x: 0.75, y: 0, z: 0.25, grip: 19 },
+];
+
+const hoverSpin = new Quaternion();
+const tumble = new Quaternion();
+const tumbleAxis = new Vector3();
+const before = new Vector3();
+const goal = new Vector3();
+
+function carry({ position, quaternion, scale }, slot, point, delta, still) {
+  const spot = HOLD[slot];
+  before.copy(position);
+  goal.set(point.x + spot.x, HOLD_HEIGHT + spot.y, point.z + spot.z);
+  position.lerp(goal, 1 - Math.exp(-spot.grip * delta));
+  scale.setScalar(1);
+  if (still) return;
+  before.subVectors(position, before);
+  tumbleAxis.set(before.z, before.length() * (slot - 1) * 0.6, -before.x);
+  const angle = tumbleAxis.length() * 1.8;
+  if (angle < 1e-5) return;
+  quaternion.premultiply(tumble.setFromAxisAngle(tumbleAxis.normalize(), angle));
+}
+
+export default function Die({ die, place, slot, layout, geometry, materials, still, grip }) {
   const mesh = useRef(null);
   const motion = useRef(null);
   const { faceIndex } = die;
@@ -66,7 +93,19 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
     if (place === 'hover') kind = 'deal';
     else if (previous?.place === 'hover' && place === 'table') kind = 'roll';
     else if (previous?.place === place) kind = 'settle';
-    const { duration, stagger } = TIMING[kind];
+    const thrown = kind === 'roll' && !still ? grip.velocity : null;
+    if (thrown) {
+      const shift = landingShift(thrown);
+      to.position.x += shift.x;
+      to.position.z += shift.z;
+    }
+    const { duration, stagger } = thrown
+      ? { duration: THROW_MS + slot * 70, stagger: 0 }
+      : TIMING[kind];
+    const launch = thrown && {
+      x: (thrown.x * duration) / 1000,
+      z: (thrown.z * duration) / 1000,
+    };
     motion.current = {
       place,
       fromPlace: previous?.place,
@@ -77,12 +116,26 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
       duration: previous?.shown && !still ? duration : 0,
       roll:
         kind === 'roll' &&
-        createRoll(from.position, from.quaternion, to.position, to.quaternion),
+        createRoll(from.position, from.quaternion, to.position, to.quaternion, launch),
     };
-  }, [place, slot, faceIndex, layout, still]);
+  }, [place, slot, faceIndex, layout, still, grip]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     const { position, quaternion, scale } = mesh.current;
+    if (place === 'hover' && grip.held) {
+      carry(mesh.current, slot, holdPoint(layout, grip.point), delta, still);
+      motion.current.held = true;
+      return;
+    }
+    if (motion.current.held) {
+      Object.assign(motion.current, {
+        held: false,
+        kind: 'settle',
+        from: { position: position.clone(), quaternion: quaternion.clone(), scale: scale.x },
+        start: performance.now(),
+        duration: still ? 0 : RETURN_MS,
+      });
+    }
     const { kind, fromPlace, from, to, start, duration, roll } = motion.current;
     const now = performance.now();
     motion.current.shown = true;
@@ -95,6 +148,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
 
     if (kind === 'roll') {
       rollPose(t, roll, position, quaternion);
+      if (roll.thrown) rebound(position, layout);
     } else {
       const arc = 4 * eased * (1 - eased);
       position.lerpVectors(from.position, to.position, eased);

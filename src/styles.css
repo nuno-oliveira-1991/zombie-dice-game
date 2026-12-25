@@ -36,6 +36,15 @@ body {
   inset: 0;
 }
 
+.grabbable canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.grabbable canvas:active {
+  cursor: grabbing;
+}
+
 a {
   color: inherit;
   text-underline-offset: 0.15em;

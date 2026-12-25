@@ -32,7 +32,7 @@ function describeChase(state) {
   return missing === 0 ? ' Tied for the lead.' : ' In the lead.';
 }
 
-function describe(state) {
+function describe(state, throwable) {
   const { phase, hand, brains, round, winner } = state;
   const { name, score } = isOver(state) ? state.players[winner ?? 0] : currentPlayer(state);
   const address = isSolo(state) ? '' : `${name}: `;
@@ -40,7 +40,9 @@ function describe(state) {
     case 'clearing':
       return isSolo(state) ? 'Next turn…' : `${name}, it is your turn.`;
     case 'drawn':
-      return `${address}three dice in hand.${describeChase(state)}`;
+      return throwable
+        ? `${address}drag to shake, let go to throw.${describeChase(state)}`
+        : `${address}three dice in hand.${describeChase(state)}`;
     case 'rolling':
       return `${address}rolling dice…`;
     case 'rolled':
@@ -82,14 +84,14 @@ function buttonsOf(state) {
   ];
 }
 
-export default function Controls({ state, act }) {
+export default function Controls({ state, act, throwable }) {
   const headline = headlineOf(state);
 
   return (
     <footer className={style.controls}>
       <div role="status" className={style.status}>
         {headline && <h2>{headline}</h2>}
-        <p>{describe(state)}</p>
+        <p>{describe(state, throwable)}</p>
       </div>
       <div className="buttons">
         {buttonsOf(state).map(({ label, action, ready }, i) => (

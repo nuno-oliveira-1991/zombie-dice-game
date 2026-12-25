@@ -46,3 +46,27 @@ test('a rolling die never sinks into the street and ends in its final pose', () 
     assert.ok(Math.abs(p.y - 0.5) < 1e-6);
   }
 });
+
+test('a thrown die leaves the hand at the speed of the throw and still ends in its final pose', () => {
+  const target = faceUp(4, 0.1);
+  const from = new Vector3(0, 2.2, 1);
+  const p = new Vector3();
+  const q = new Quaternion();
+  for (const [to, launch] of [
+    [new Vector3(0.4, 0.5, -1), { x: 5, z: -10 }],
+    [new Vector3(0, 0.5, 1), { x: 0, z: 0 }],
+  ]) {
+    const roll = createRoll(from, new Quaternion().random(), to, target, launch);
+    rollPose(1e-5, roll, p, q);
+    assert.ok(Math.abs((p.x - from.x) / 1e-5 - launch.x) < 0.01);
+    assert.ok(Math.abs((p.z - from.z) / 1e-5 - launch.z) < 0.01);
+    for (let t = 0; t <= 1; t += 0.01) {
+      rollPose(t, roll, p, q);
+      assert.ok(Math.abs(q.length() - 1) < 1e-6);
+      assert.ok(p.y >= restHeight(q) - 1e-9);
+    }
+    rollPose(1, roll, p, q);
+    assert.ok(p.distanceTo(to) < 1e-6);
+    assert.ok(q.angleTo(target) < 1e-6);
+  }
+});

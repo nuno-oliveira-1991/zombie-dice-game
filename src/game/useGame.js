@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { initialState, reducer } from './rules';
+import { mixRandoms } from './shake';
 
 export const PHASE_MS = {
   clearing: 550,
@@ -25,5 +26,9 @@ export function useGame() {
   }, [phase]);
 
   const act = useCallback((type, payload) => dispatch({ ...payload, type, randoms: randoms() }), []);
-  return [state, act];
+  const throwDice = useCallback(
+    (seed) => dispatch({ type: 'roll', randoms: mixRandoms(randoms(), seed) }),
+    [],
+  );
+  return [state, act, throwDice];
 }

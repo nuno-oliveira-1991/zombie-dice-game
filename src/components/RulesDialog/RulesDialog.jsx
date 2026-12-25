@@ -56,7 +56,10 @@ export default function RulesDialog({ open, onClose, onQuit }) {
         zombies do.
       </p>
       <ol>
-        <li>Draw three dice from the bucket without choosing, then roll them.</li>
+        <li>
+          Draw three dice from the bucket without choosing, then roll them: drag to shake them and
+          let go to throw, or press ROLL. Your throw changes the result, but never the odds.
+        </li>
         <li>
           <strong>Brains</strong> are set aside to score. <strong>Shots</strong> are set aside
           against you. <strong>Footprints</strong> are victims who got away: they stay in your hand.

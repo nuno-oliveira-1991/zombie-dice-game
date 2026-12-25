@@ -34,6 +34,32 @@ const TALL = {
   shots: zone('SHOTS', -1.2, -4.1, 3, 1),
 };
 
+export const HOLD_HEIGHT = 2.2;
+
+const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export const holdPoint = ({ hover }, { x, z }) => ({
+  x: clamp(x, -1.8, 1.8),
+  z: clamp(z, -1.4, hover.z + 0.2),
+});
+
+export const landingShift = ({ x, z }) => ({
+  x: clamp(x * 0.06, -0.5, 0.5),
+  z: clamp(z * 0.1, -0.9, 0.9),
+});
+
+const REBOUND = 0.5;
+
+const fold = (value, min, max) => {
+  if (value < min) return min + (min - value) * REBOUND;
+  return value > max ? max - (value - max) * REBOUND : value;
+};
+
+export function rebound(position, { cup }) {
+  position.x = fold(position.x, -2.7, 2.7);
+  position.z = fold(position.z, cup.z + 1.7, 2.7);
+}
+
 export const chooseLayout = (width, height) => (width / height > 1.05 ? WIDE : TALL);
 
 export function slotPosition({ x, z, cols, rows, cell, width, depth, labelHeight }, slot) {
