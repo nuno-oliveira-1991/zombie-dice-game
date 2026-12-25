@@ -1,18 +1,24 @@
 import { useState } from 'react';
+import type { SubmitEvent } from 'react';
 import { MAX_NAME_LENGTH, MAX_PLAYERS, SOLO_TURNS, WINNING_SCORE } from '../../game/rules';
 import { loadNames, saveNames } from './savedNames';
 import style from './setup.module.css';
 
-const toFields = (names) => names.map((name, id) => ({ id, name }));
+const toFields = (names: string[]) => names.map((name, id) => ({ id, name }));
 
-export default function Setup({ onStart, onRules }) {
+interface SetupProps {
+  onStart: (names: string[]) => void;
+  onRules: () => void;
+}
+
+export default function Setup({ onStart, onRules }: SetupProps) {
   const [fields, setFields] = useState(() => toFields(loadNames()));
-  const [added, setAdded] = useState(null);
+  const [added, setAdded] = useState<number | null>(null);
 
-  const rename = (id, name) =>
+  const rename = (id: number, name: string) =>
     setFields(fields.map((field) => (field.id === id ? { ...field, name } : field)));
 
-  const remove = (id) => setFields(fields.filter((field) => field.id !== id));
+  const remove = (id: number) => setFields(fields.filter((field) => field.id !== id));
 
   const add = () => {
     const id = Math.max(...fields.map((field) => field.id)) + 1;
@@ -20,7 +26,7 @@ export default function Setup({ onStart, onRules }) {
     setAdded(id);
   };
 
-  const submit = (event) => {
+  const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const names = fields.map(({ name }) => name.trim());
     saveNames(names);

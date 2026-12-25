@@ -1,7 +1,8 @@
 import { faceOf } from '../../game/rules';
+import type { GameState } from '../../game/rules';
 import style from './flat-dice.module.css';
 
-export default function FlatDice({ state: { phase, hand } }) {
+export default function FlatDice({ state: { phase, hand } }: { state: GameState }) {
   const hidden = ['drawing', 'drawn', 'rolling'].includes(phase);
   return (
     <div className={style.dice}>

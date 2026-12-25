@@ -1,28 +1,35 @@
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from 'three';
+import type { Texture } from 'three';
+import type { Color } from '../game/rules';
+import type { ZoneLayout } from './layout';
 
-export const DIE_COLORS = {
+type Pen = CanvasRenderingContext2D;
+
+export const DIE_COLORS: Record<Color, { body: string; symbol: string }> = {
   green: { body: '#07150a', symbol: '#35f04a' },
   yellow: { body: '#191503', symbol: '#ffd51f' },
   red: { body: '#1c0605', symbol: '#ff3a2b' },
 };
 
-function createCanvas(width, height = width) {
+function createCanvas(width: number, height = width): [HTMLCanvasElement, Pen] {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  return [canvas, canvas.getContext('2d', { willReadFrequently: true })];
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('Canvas 2D is not available');
+  return [canvas, ctx];
 }
 
-function toTexture(canvas) {
+function toTexture(canvas: HTMLCanvasElement): Texture {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;
 }
 
-const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
-export function createFaceTexture(image, color) {
+export function createFaceTexture(image: HTMLImageElement, color: Color) {
   const [canvas, ctx] = createCanvas(512);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(image, 0, 0, 512, 512);
@@ -39,7 +46,7 @@ export function createFaceTexture(image, color) {
   return toTexture(canvas);
 }
 
-export function createAsphaltTexture(repeat) {
+export function createAsphaltTexture(repeat: number) {
   const size = 1024;
   const [canvas, ctx] = createCanvas(size);
   ctx.fillStyle = '#6a6b69';
@@ -65,7 +72,7 @@ export function createAsphaltTexture(repeat) {
   return texture;
 }
 
-function wearOff(ctx, width, height, amount) {
+function wearOff(ctx: Pen, width: number, height: number, amount: number) {
   ctx.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < width * height * amount; i++) {
     ctx.fillStyle = `rgba(0, 0, 0, ${0.3 + Math.random() * 0.7})`;
@@ -75,7 +82,10 @@ function wearOff(ctx, width, height, amount) {
   }
 }
 
-export function createZoneTexture({ label, cols, rows, cell, labelHeight, width, depth }, color) {
+export function createZoneTexture(
+  { label, cols, rows, cell, labelHeight, width, depth }: ZoneLayout,
+  color: string,
+) {
   const scale = 130;
   const [canvas, ctx] = createCanvas(Math.round(width * scale), Math.round(depth * scale));
   ctx.scale(scale, scale);

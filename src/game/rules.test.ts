@@ -11,40 +11,41 @@ import {
   initialState,
   isFinalRound,
   reducer,
-} from './rules.js';
+} from './rules.ts';
+import type { Action, Color, GameState } from './rules.ts';
 
 const BRAINS = [0, 0, 0];
 const SHOTS = [0.99, 0.99, 0.99];
 const ESCAPES = [0.6, 0.6, 0.6];
 
-const advance = (state, randoms = BRAINS) =>
+const advance = (state: GameState, randoms = BRAINS) =>
   reducer(state, { type: 'advance', from: state.phase, randoms });
-const toHand = (state) => advance(advance(state));
-const start = (...names) => toHand(reducer(initialState, { type: 'start', names }));
-const roll = (state, randoms) => advance(reducer(state, { type: 'roll', randoms }));
-const draw = (state) => reducer(state, { type: 'draw' });
-const drawAgain = (state) => toHand(draw(state));
-const endTurn = (state) => reducer(state, { type: 'endTurn' });
-const scores = (state) => state.players.map(({ score }) => score);
+const toHand = (state: GameState) => advance(advance(state));
+const start = (...names: string[]) => toHand(reducer(initialState, { type: 'start', names }));
+const roll = (state: GameState, randoms: number[]) => advance(reducer(state, { type: 'roll', randoms }));
+const draw = (state: GameState) => reducer(state, { type: 'draw' });
+const drawAgain = (state: GameState) => toHand(draw(state));
+const endTurn = (state: GameState) => reducer(state, { type: 'endTurn' });
+const scores = (state: GameState) => state.players.map(({ score }) => score);
 
-const withScores = (state, values) => ({
+const withScores = (state: GameState, values: number[]) => ({
   ...state,
   players: state.players.map((player, i) => ({ ...player, score: values[i] })),
 });
 
-const takeTurn = (state, randoms) => {
+const takeTurn = (state: GameState, randoms: number[]) => {
   const next = endTurn(roll(state, randoms));
   return next.phase === 'clearing' ? toHand(next) : next;
 };
 
-const assertAllDicePresent = (state) =>
+const assertAllDicePresent = (state: GameState) =>
   assert.deepEqual(
     [...state.box, ...state.hand, ...state.brainDice, ...state.shotDice].map((d) => d.id).sort(),
     ALL_DICE.map((d) => d.id).sort(),
   );
 
 test('the box holds 6 green, 4 yellow and 3 red dice with six faces each', () => {
-  const count = (color) => ALL_DICE.filter((d) => d.color === color).length;
+  const count = (color: Color) => ALL_DICE.filter((d) => d.color === color).length;
   assert.deepEqual([count('green'), count('yellow'), count('red')], [6, 4, 3]);
   Object.values(FACES).forEach((faces) => assert.equal(faces.length, 6));
 });
@@ -55,7 +56,7 @@ test('names are trimmed, shortened, given a default and limited to the player ma
     'Player 2',
     'A very long',
   ]);
-  assert.equal(cleanNames(Array(9).fill('')).length, MAX_PLAYERS);
+  assert.equal(cleanNames(Array<string>(9).fill('')).length, MAX_PLAYERS);
 });
 
 test('a game needs at least one player', () => {
@@ -191,10 +192,10 @@ test('clicks and stale timers in the wrong phase do nothing', () => {
 });
 
 test('no dice are lost and every hand is full in random play', () => {
-  const types = ['start', 'draw', 'draw', 'roll', 'roll', 'endTurn', 'advance', 'advance'];
+  const types: Action['type'][] = ['start', 'draw', 'draw', 'roll', 'roll', 'endTurn', 'advance', 'advance'];
   let finished = 0;
   for (let count = 1; count <= MAX_PLAYERS; count++) {
-    let state = reducer(initialState, { type: 'start', names: Array(count).fill('') });
+    let state = reducer(initialState, { type: 'start', names: Array<string>(count).fill('') });
     for (let i = 0; i < 20000; i++) {
       const type = types[Math.floor(Math.random() * types.length)];
       const before = state.phase;

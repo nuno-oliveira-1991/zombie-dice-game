@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { DIE_RADIUS, DIE_SIZE, createRoll, faceUp, restHeight, rollPose } from './motion.js';
+import { DIE_RADIUS, DIE_SIZE, createRoll, faceUp, restHeight, rollPose } from './motion.ts';
 
 const geometry = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, DIE_RADIUS);
 const { position, uv } = geometry.attributes;
 
-const vertices = (group) =>
+const vertices = (group: { start: number; count: number }) =>
   Array.from({ length: group.count }, (_, k) => {
     const i = group.start + k;
     return { p: new Vector3().fromBufferAttribute(position, i), u: uv.getX(i), v: uv.getY(i) };
@@ -52,9 +52,9 @@ test('a thrown die leaves the hand at the speed of the throw and still ends in i
   const from = new Vector3(0, 2.2, 1);
   const p = new Vector3();
   const q = new Quaternion();
-  for (const [to, launch] of [
-    [new Vector3(0.4, 0.5, -1), { x: 5, z: -10 }],
-    [new Vector3(0, 0.5, 1), { x: 0, z: 0 }],
+  for (const { to, launch } of [
+    { to: new Vector3(0.4, 0.5, -1), launch: { x: 5, z: -10 } },
+    { to: new Vector3(0, 0.5, 1), launch: { x: 0, z: 0 } },
   ]) {
     const roll = createRoll(from, new Quaternion().random(), to, target, launch);
     rollPose(1e-5, roll, p, q);

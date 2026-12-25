@@ -6,6 +6,7 @@ import RulesDialog from './components/RulesDialog/RulesDialog';
 import Setup from './components/Setup/Setup';
 import { canRoll } from './game/rules';
 import { useGame } from './game/useGame';
+import SceneBoundary from './scene/SceneBoundary';
 
 const Scene = lazy(() => import('./scene/Scene'));
 
@@ -20,24 +21,26 @@ const hasWebGL = (() => {
 })();
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-const watchReducedMotion = (onChange) => {
+const watchReducedMotion = (onChange: () => void) => {
   reducedMotion.addEventListener('change', onChange);
   return () => reducedMotion.removeEventListener('change', onChange);
 };
 
 function useInsets() {
-  const top = useRef(null);
-  const bottom = useRef(null);
+  const top = useRef<HTMLDivElement>(null);
+  const bottom = useRef<HTMLDivElement>(null);
   const [insets, setInsets] = useState({ top: 0, bottom: 0 });
 
   useLayoutEffect(() => {
+    const [above, below] = [top.current, bottom.current];
+    if (!above || !below) return undefined;
     const measure = () => {
-      const next = { top: top.current.offsetHeight, bottom: bottom.current.offsetHeight };
+      const next = { top: above.offsetHeight, bottom: below.offsetHeight };
       setInsets((old) => (old.top === next.top && old.bottom === next.bottom ? old : next));
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(top.current);
-    observer.observe(bottom.current);
+    observer.observe(above);
+    observer.observe(below);
     measure();
     return () => observer.disconnect();
   }, []);
@@ -47,6 +50,7 @@ function useInsets() {
 
 export default function App() {
   const [state, act, throwDice] = useGame();
+  const [in3D, setIn3D] = useState(hasWebGL);
   const [rulesOpen, setRulesOpen] = useState(false);
   const { top, bottom, insets } = useInsets();
   const still = useSyncExternalStore(watchReducedMotion, () => reducedMotion.matches);
@@ -61,10 +65,12 @@ export default function App() {
   return (
     <>
       <div className={canRoll(state) ? 'stage grabbable' : 'stage'}>
-        {hasWebGL ? (
-          <Suspense fallback={null}>
-            <Scene state={state} insets={insets} still={still} onThrow={throwDice} />
-          </Suspense>
+        {in3D ? (
+          <SceneBoundary onFail={() => setIn3D(false)}>
+            <Suspense fallback={null}>
+              <Scene state={state} insets={insets} still={still} onThrow={throwDice} />
+            </Suspense>
+          </SceneBoundary>
         ) : (
           <FlatDice state={state} />
         )}
@@ -74,9 +80,9 @@ export default function App() {
       </div>
       <div ref={bottom}>
         {playing ? (
-          <Controls state={state} act={act} throwable={hasWebGL} />
+          <Controls state={state} act={act} throwable={in3D} />
         ) : (
-          <Setup onStart={(names) => act('start', { names })} onRules={openRules} />
+          <Setup onStart={(names) => act('start', names)} onRules={openRules} />
         )}
       </div>
       <RulesDialog

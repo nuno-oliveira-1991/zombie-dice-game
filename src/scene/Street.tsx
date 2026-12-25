@@ -1,10 +1,19 @@
 import { useMemo } from 'react';
 import { DoubleSide, Vector2 } from 'three';
+import type { Texture } from 'three';
+import type { GroundPoint } from './grip';
+import type { Layout, ZoneLayout } from './layout';
 import { createAsphaltTexture, createRoadLineTexture, createZoneTexture } from './textures';
 
 const GROUND = 72;
 
-function Paint({ texture, x, z, width, depth }) {
+interface PaintProps extends GroundPoint {
+  texture: Texture;
+  width: number;
+  depth: number;
+}
+
+function Paint({ texture, x, z, width, depth }: PaintProps) {
   return (
     <mesh position={[x, 0.004, z]} rotation-x={-Math.PI / 2} receiveShadow>
       <planeGeometry args={[width, depth]} />
@@ -13,9 +22,10 @@ function Paint({ texture, x, z, width, depth }) {
   );
 }
 
-function Zone({ zone, color }) {
+function Zone({ zone, color }: { zone: ZoneLayout; color: string }) {
   const texture = useMemo(() => createZoneTexture(zone, color), [zone, color]);
-  return <Paint texture={texture} {...zone} />;
+  const { x, z, width, depth } = zone;
+  return <Paint texture={texture} x={x} z={z} width={width} depth={depth} />;
 }
 
 const BUCKET = [
@@ -32,7 +42,7 @@ const BUCKET = [
   [1.04, 1.5],
 ].map(([x, y]) => new Vector2(x, y));
 
-function Bucket({ x, z }) {
+function Bucket({ x, z }: GroundPoint) {
   return (
     <mesh position={[x, 0, z]} castShadow receiveShadow>
       <latheGeometry args={[BUCKET, 48]} />
@@ -41,7 +51,7 @@ function Bucket({ x, z }) {
   );
 }
 
-export default function Street({ layout }) {
+export default function Street({ layout }: { layout: Layout }) {
   const asphalt = useMemo(() => createAsphaltTexture(GROUND / 8), []);
   const roadLine = useMemo(() => createRoadLineTexture(), []);
 

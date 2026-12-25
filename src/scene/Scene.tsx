@@ -2,6 +2,7 @@ import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
   Color,
+  Fog,
   MathUtils,
   MeshPhysicalMaterial,
   NeutralToneMapping,
@@ -9,28 +10,44 @@ import {
   TextureLoader,
   Vector3,
 } from 'three';
+import type { PerspectiveCamera, SpotLight } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_DICE, FACES, canRoll } from '../game/rules';
+import { ALL_DICE, COLORS, FACES, canRoll } from '../game/rules';
+import type { Color as DieColor, DieState, Face, GameState, Phase } from '../game/rules';
 import Die from './Die';
+import type { Place } from './Die';
 import Grab from './Grab';
 import Street from './Street';
 import { createGrip } from './grip';
+import type { Grip } from './grip';
 import { HOLD_HEIGHT, chooseLayout, framePoints } from './layout';
+import type { Layout } from './layout';
 import { DIE_RADIUS, DIE_SIZE } from './motion';
-import { DIE_COLORS, createFaceTexture } from './textures';
+import { createFaceTexture } from './textures';
 
 const NIGHT = '#0d100f';
-const SYMBOLS = ['brain', 'escape', 'shot'];
+interface Insets {
+  top: number;
+  bottom: number;
+}
+
+interface Located {
+  die: DieState;
+  place: Place;
+  slot: number;
+}
+
+const SYMBOLS: Face[] = ['brain', 'escape', 'shot'];
 const SYMBOL_URLS = SYMBOLS.map((symbol) => `/images/die-image-${symbol}-green.jpg`);
 
 const fontReady = document.fonts.load('48px "Saira Stencil One"').catch(() => null);
 
 const dieGeometry = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 5, DIE_RADIUS);
 
-function createMaterials(images) {
+function createMaterials(images: HTMLImageElement[]) {
   return Object.fromEntries(
-    Object.keys(DIE_COLORS).map((color) => {
+    COLORS.map((color) => {
       const bySymbol = Object.fromEntries(
         SYMBOLS.map((symbol, i) => {
           const texture = createFaceTexture(images[i], color);
@@ -46,18 +63,18 @@ function createMaterials(images) {
           });
           return [symbol, material];
         }),
-      );
+      ) as Record<Face, MeshPhysicalMaterial>;
       return [color, FACES[color].map((face) => bySymbol[face])];
     }),
-  );
+  ) as Record<DieColor, MeshPhysicalMaterial[]>;
 }
 
-const pileRank = (die) => (ALL_DICE.findIndex(({ id }) => id === die.id) * 5) % ALL_DICE.length;
+const pileRank = (die: DieState) => (ALL_DICE.findIndex(({ id }) => id === die.id) * 5) % ALL_DICE.length;
 
-function locateDice({ phase, box, hand, brainDice, shotDice }) {
+function locateDice({ phase, box, hand, brainDice, shotDice }: GameState) {
   const inHand = phase === 'drawing' || phase === 'drawn' ? 'hover' : 'table';
-  const located = {};
-  const add = (dice, place) =>
+  const located: Record<string, Located> = {};
+  const add = (dice: DieState[], place: Place) =>
     dice.forEach((die, slot) => {
       located[die.id] = { die, place, slot };
     });
@@ -68,7 +85,14 @@ function locateDice({ phase, box, hand, brainDice, shotDice }) {
   return located;
 }
 
-function Dice({ state, layout, still, grip }) {
+interface DiceProps {
+  state: GameState;
+  layout: Layout;
+  still: boolean;
+  grip: Grip;
+}
+
+function Dice({ state, layout, still, grip }: DiceProps) {
   const textures = useLoader(TextureLoader, SYMBOL_URLS);
   const materials = useMemo(() => createMaterials(textures.map((t) => t.image)), [textures]);
   const located = locateDice(state);
@@ -91,7 +115,13 @@ function Dice({ state, layout, still, grip }) {
   });
 }
 
-function frameCamera(camera, points, elevation, { width, height }, insets) {
+function frameCamera(
+  camera: PerspectiveCamera,
+  points: [number, number, number][],
+  elevation: number,
+  { width, height }: { width: number; height: number },
+  insets: Insets,
+) {
   const probe = camera.clone();
   const point = new Vector3();
   const target = new Vector3();
@@ -124,15 +154,21 @@ function frameCamera(camera, points, elevation, { width, height }, insets) {
   return { position: target.clone().addScaledVector(direction, distance), target, distance };
 }
 
-function CameraRig({ layout, insets, still }) {
+interface CameraRigProps {
+  layout: Layout;
+  insets: Insets;
+  still: boolean;
+}
+
+function CameraRig({ layout, insets, still }: CameraRigProps) {
   const size = useThree((three) => three.size);
-  const camera = useThree((three) => three.camera);
+  const camera = useThree((three) => three.camera as PerspectiveCamera);
   const view = useMemo(
     () =>
       frameCamera(camera, framePoints(layout), MathUtils.degToRad(layout.elevation), size, insets),
     [camera, layout, size, insets],
   );
-  const current = useRef(null);
+  const current = useRef<{ position: Vector3; target: Vector3 } | null>(null);
 
   useFrame(({ scene }, delta) => {
     current.current ??= { position: view.position.clone(), target: view.target.clone() };
@@ -142,6 +178,7 @@ function CameraRig({ layout, insets, still }) {
     target.lerp(view.target, step);
     camera.position.copy(position);
     camera.lookAt(target);
+    if (!(scene.fog instanceof Fog)) return;
     scene.fog.near = view.distance * 1.05;
     scene.fog.far = view.distance * 2.1;
   });
@@ -165,18 +202,22 @@ function Reflections() {
   return null;
 }
 
-const LAMP = { normal: new Color('#ffdfb3'), busted: new Color('#ff2a1a'), won: new Color('#7dff8a') };
+const LAMP = new Color('#ffdfb3');
+const LAMP_BY_PHASE: Partial<Record<Phase, Color>> = {
+  busted: new Color('#ff2a1a'),
+  won: new Color('#7dff8a'),
+};
 
-function StreetLamp({ phase }) {
-  const light = useRef(null);
+function StreetLamp({ phase }: { phase: Phase }) {
+  const light = useRef<SpotLight>(null);
   useFrame((_, delta) => {
-    light.current.color.lerp(LAMP[phase] ?? LAMP.normal, 1 - Math.exp(-7 * delta));
+    light.current?.color.lerp(LAMP_BY_PHASE[phase] ?? LAMP, 1 - Math.exp(-7 * delta));
   });
   return (
     <spotLight
       ref={light}
       position={[-4.5, 14, 2.5]}
-      color={LAMP.normal}
+      color={LAMP}
       intensity={900}
       angle={0.62}
       penumbra={0.9}
@@ -188,7 +229,14 @@ function StreetLamp({ phase }) {
   );
 }
 
-function World({ state, insets, still, onThrow }) {
+interface SceneProps {
+  state: GameState;
+  insets: Insets;
+  still: boolean;
+  onThrow: (seed: number) => void;
+}
+
+function World({ state, insets, still, onThrow }: SceneProps) {
   use(fontReady);
   const [grip] = useState(createGrip);
   const width = useThree((three) => three.size.width);
@@ -207,7 +255,7 @@ function World({ state, insets, still, onThrow }) {
   );
 }
 
-export default function Scene({ state, insets, still, onThrow }) {
+export default function Scene({ state, insets, still, onThrow }: SceneProps) {
   return (
     <Canvas
       shadows="percentage"

@@ -1,4 +1,5 @@
 import {
+  COLORS,
   MAX_SHOTS,
   SOLO_TURNS,
   WINNING_SCORE,
@@ -7,11 +8,17 @@ import {
   isOver,
   isSolo,
 } from '../../game/rules';
+import type { GameState } from '../../game/rules';
 import style from './hud.module.css';
 
-const COLORS = ['green', 'yellow', 'red'];
+interface StatProps {
+  label: string;
+  value: number;
+  of?: number | false;
+  tone?: 'green' | 'red';
+}
 
-function Stat({ label, value, of, tone }) {
+function Stat({ label, value, of, tone }: StatProps) {
   return (
     <div className={style.stat}>
       <dt>{label}</dt>
@@ -23,7 +30,7 @@ function Stat({ label, value, of, tone }) {
   );
 }
 
-function Players({ state }) {
+function Players({ state }: { state: GameState }) {
   const active = isOver(state) ? state.winner : currentIndex(state);
   return (
     <ol className={style.players}>
@@ -44,13 +51,18 @@ function Players({ state }) {
   );
 }
 
-function roundLabel(state) {
+function roundLabel(state: GameState) {
   if (isSolo(state)) return 'Turn';
   if (state.tiebreak) return 'Tiebreaker';
   return isFinalRound(state) ? 'Final round' : 'Round';
 }
 
-export default function Hud({ state, onRules }) {
+interface HudProps {
+  state: GameState;
+  onRules: () => void;
+}
+
+export default function Hud({ state, onRules }: HudProps) {
   const { phase, round, brains, shots, box } = state;
 
   if (phase === 'idle') {

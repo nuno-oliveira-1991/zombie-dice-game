@@ -46,7 +46,7 @@ The rules follow the [official rulebook](https://www.sjgames.com/dice/zombiedice
 
 ## Development
 
-Built with React, Three.js, React Three Fiber and Vite. It needs Node.js 20.19 or later, or 22.12 or later.
+Built with TypeScript, React, Three.js, React Three Fiber and Vite. It needs Node.js 22.18 or later.
 
 ```sh
 npm install
@@ -58,7 +58,8 @@ npm run dev
 | `npm run dev` | Starts the development server |
 | `npm test` | Tests the game rules and the dice motion |
 | `npm run lint` | Checks the code style |
-| `npm run build` | Builds the site into `dist` |
+| `npm run typecheck` | Checks the types |
+| `npm run build` | Checks the types and builds the site into `dist` |
 | `npm run preview` | Serves the built site |
 
-The game rules are pure functions in [src/game/rules.js](src/game/rules.js), separate from the interface in [src/components](src/components) and the 3D scene in [src/scene](src/scene).
+The game rules are pure functions in [src/game/rules.ts](src/game/rules.ts), separate from the interface in [src/components](src/components) and the 3D scene in [src/scene](src/scene).

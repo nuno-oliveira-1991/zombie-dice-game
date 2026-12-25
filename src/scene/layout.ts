@@ -1,8 +1,32 @@
+import type { GroundPoint } from './grip.ts';
+
+export interface ZoneLayout extends GroundPoint {
+  label: string;
+  cols: number;
+  rows: number;
+  cell: number;
+  labelHeight: number;
+  width: number;
+  depth: number;
+}
+
+export interface Layout {
+  elevation: number;
+  cup: GroundPoint;
+  spacing: number;
+  hover: { y: number; z: number };
+  rest: { z: number };
+  brains: ZoneLayout;
+  shots: ZoneLayout;
+}
+
+type Point = [number, number, number];
+
 const CELL = 1.12;
 const LABEL = 0.95;
 const PAD = 0.22;
 
-const zone = (label, x, z, cols, rows) => ({
+const zone = (label: string, x: number, z: number, cols: number, rows: number): ZoneLayout => ({
   label,
   x,
   z,
@@ -14,7 +38,7 @@ const zone = (label, x, z, cols, rows) => ({
   depth: rows * CELL + PAD * 2 + LABEL,
 });
 
-const WIDE = {
+const WIDE: Layout = {
   elevation: 56,
   cup: { x: 0, z: -4 },
   spacing: 1.8,
@@ -24,7 +48,7 @@ const WIDE = {
   shots: zone('SHOTS', 5.2, -0.5, 2, 3),
 };
 
-const TALL = {
+const TALL: Layout = {
   elevation: 66,
   cup: { x: 1.9, z: -4.3 },
   spacing: 1.75,
@@ -36,33 +60,36 @@ const TALL = {
 
 export const HOLD_HEIGHT = 2.2;
 
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export const holdPoint = ({ hover }, { x, z }) => ({
+export const holdPoint = ({ hover }: Layout, { x, z }: GroundPoint): GroundPoint => ({
   x: clamp(x, -1.8, 1.8),
   z: clamp(z, -1.4, hover.z + 0.2),
 });
 
-export const landingShift = ({ x, z }) => ({
+export const landingShift = ({ x, z }: GroundPoint): GroundPoint => ({
   x: clamp(x * 0.06, -0.5, 0.5),
   z: clamp(z * 0.1, -0.9, 0.9),
 });
 
 const REBOUND = 0.5;
 
-const fold = (value, min, max) => {
+const fold = (value: number, min: number, max: number) => {
   if (value < min) return min + (min - value) * REBOUND;
   return value > max ? max - (value - max) * REBOUND : value;
 };
 
-export function rebound(position, { cup }) {
+export function rebound(position: GroundPoint, { cup }: Layout) {
   position.x = fold(position.x, -2.7, 2.7);
   position.z = fold(position.z, cup.z + 1.7, 2.7);
 }
 
-export const chooseLayout = (width, height) => (width / height > 1.05 ? WIDE : TALL);
+export const chooseLayout = (width: number, height: number) => (width / height > 1.05 ? WIDE : TALL);
 
-export function slotPosition({ x, z, cols, rows, cell, width, depth, labelHeight }, slot) {
+export function slotPosition(
+  { x, z, cols, rows, cell, width, depth, labelHeight }: ZoneLayout,
+  slot: number,
+) {
   const index = slot % (cols * rows);
   return {
     x: x - width / 2 + PAD + cell * ((index % cols) + 0.5),
@@ -71,7 +98,7 @@ export function slotPosition({ x, z, cols, rows, cell, width, depth, labelHeight
   };
 }
 
-export function pilePosition({ x, z }, slot, size) {
+export function pilePosition({ x, z }: GroundPoint, slot: number, size: number): Point {
   const layer = Math.floor(slot / 6);
   const around = slot % 6;
   const angle = around * ((2 * Math.PI) / 5) + layer * 0.6;
@@ -79,9 +106,9 @@ export function pilePosition({ x, z }, slot, size) {
   return [x + Math.cos(angle) * radius, 0.06 + size * (layer + 0.6), z + Math.sin(angle) * radius];
 }
 
-export const framePoints = ({ brains, shots, cup, hover, spacing }) => [
+export const framePoints = ({ brains, shots, cup, hover, spacing }: Layout): Point[] => [
   ...[brains, shots].flatMap(({ x, z, width, depth }) =>
-    [-1, 1].flatMap((sx) => [-1, 1].map((sz) => [x + (sx * width) / 2, 0, z + (sz * depth) / 2])),
+    [-1, 1].flatMap((sx) => [-1, 1].map((sz): Point => [x + (sx * width) / 2, 0, z + (sz * depth) / 2])),
   ),
   [cup.x - 1.1, 1.5, cup.z - 1.1],
   [cup.x + 1.1, 1.5, cup.z - 1.1],

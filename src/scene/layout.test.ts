@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { chooseLayout, holdPoint, landingShift, rebound } from './layout.js';
-import { createRoll, faceUp, rollPose } from './motion.js';
+import { chooseLayout, holdPoint, landingShift, rebound } from './layout.ts';
+import { createRoll, faceUp, rollPose } from './motion.ts';
 
 test('the hardest throws stay clear of the bucket and of the dice set aside', () => {
   const position = new Vector3();

@@ -1,16 +1,54 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Quaternion, Vector3 } from 'three';
+import type { BufferGeometry, Material, Mesh } from 'three';
+import type { DieState } from '../game/rules';
+import type { Grip, GroundPoint } from './grip';
+import type { Layout } from './layout';
 import { HOLD_HEIGHT, holdPoint, landingShift, pilePosition, rebound, slotPosition } from './layout';
 import { clamp01, createRoll, faceUp, restHeight, rollPose, smooth } from './motion';
+import type { Roll } from './motion';
+
+export type Place = 'cup' | 'hover' | 'table' | 'brains' | 'shots';
+type Kind = 'roll' | 'deal' | 'move' | 'settle';
+
+interface Pose {
+  position: Vector3;
+  quaternion: Quaternion;
+  scale: number;
+}
+
+interface Motion {
+  place: Place;
+  fromPlace?: Place;
+  kind: Kind;
+  from: Pose;
+  to: Pose;
+  start: number;
+  duration: number;
+  roll: Roll | null;
+  shown: boolean;
+  held: boolean;
+}
+
+interface DieProps {
+  die: DieState;
+  place: Place;
+  slot: number;
+  layout: Layout;
+  geometry: BufferGeometry;
+  materials: Material[];
+  still: boolean;
+  grip: Grip;
+}
 
 const ASIDE_SCALE = 0.8;
 const PILE_SCALE = 0.42;
 const HOVER_AXIS = new Vector3(0.45, 1, 0.25).normalize();
 
-const jitter = (amount) => (Math.random() - 0.5) * 2 * amount;
+const jitter = (amount: number) => (Math.random() - 0.5) * 2 * amount;
 
-function targetPose(place, slot, faceIndex, layout) {
+function targetPose(place: Place, slot: number, faceIndex: number, layout: Layout): Pose {
   const { cup, hover, rest, spacing } = layout;
   const x = (slot - 1) * spacing;
   switch (place) {
@@ -39,7 +77,7 @@ function targetPose(place, slot, faceIndex, layout) {
   }
 }
 
-const TIMING = {
+const TIMING: Record<Kind, { duration: number; stagger: number }> = {
   roll: { duration: 1450, stagger: 90 },
   deal: { duration: 580, stagger: 70 },
   move: { duration: 420, stagger: 25 },
@@ -61,7 +99,13 @@ const tumbleAxis = new Vector3();
 const before = new Vector3();
 const goal = new Vector3();
 
-function carry({ position, quaternion, scale }, slot, point, delta, still) {
+function carry(
+  { position, quaternion, scale }: Mesh,
+  slot: number,
+  point: GroundPoint,
+  delta: number,
+  still: boolean,
+) {
   const spot = HOLD[slot];
   before.copy(position);
   goal.set(point.x + spot.x, HOLD_HEIGHT + spot.y, point.z + spot.z);
@@ -75,12 +119,13 @@ function carry({ position, quaternion, scale }, slot, point, delta, still) {
   quaternion.premultiply(tumble.setFromAxisAngle(tumbleAxis.normalize(), angle));
 }
 
-export default function Die({ die, place, slot, layout, geometry, materials, still, grip }) {
-  const mesh = useRef(null);
-  const motion = useRef(null);
+export default function Die({ die, place, slot, layout, geometry, materials, still, grip }: DieProps) {
+  const mesh = useRef<Mesh>(null);
+  const motion = useRef<Motion>(null);
   const { faceIndex } = die;
 
   useLayoutEffect(() => {
+    if (!mesh.current) return;
     const { position, quaternion, scale } = mesh.current;
     const previous = motion.current;
     const to = targetPose(place, slot, faceIndex, layout);
@@ -89,7 +134,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
       quaternion: quaternion.clone(),
       scale: scale.x,
     };
-    let kind = 'move';
+    let kind: Kind = 'move';
     if (place === 'hover') kind = 'deal';
     else if (previous?.place === 'hover' && place === 'table') kind = 'roll';
     else if (previous?.place === place) kind = 'settle';
@@ -115,12 +160,16 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
       start: performance.now() + stagger * Math.min(slot, 3),
       duration: previous?.shown && !still ? duration : 0,
       roll:
-        kind === 'roll' &&
-        createRoll(from.position, from.quaternion, to.position, to.quaternion, launch),
+        kind === 'roll'
+          ? createRoll(from.position, from.quaternion, to.position, to.quaternion, launch)
+          : null,
+      shown: previous?.shown ?? false,
+      held: false,
     };
   }, [place, slot, faceIndex, layout, still, grip]);
 
   useFrame((_, delta) => {
+    if (!mesh.current || !motion.current) return;
     const { position, quaternion, scale } = mesh.current;
     if (place === 'hover' && grip.held) {
       carry(mesh.current, slot, holdPoint(layout, grip.point), delta, still);
@@ -146,7 +195,7 @@ export default function Die({ die, place, slot, layout, geometry, materials, sti
       hoverSpin.setFromAxisAngle(HOVER_AXIS, still ? slot : now * 0.0011 + slot * 2.1);
     }
 
-    if (kind === 'roll') {
+    if (roll) {
       rollPose(t, roll, position, quaternion);
       if (roll.thrown) rebound(position, layout);
     } else {

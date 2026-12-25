@@ -1,14 +1,34 @@
-import { stir } from '../game/shake.js';
+import { stir } from '../game/shake.ts';
 
 const MIN_TRAVEL = 0.8;
 const MAX_SPEED = 9;
 const FLICK_MS = 90;
 
-export function createGrip() {
-  let samples = [];
+export interface GroundPoint {
+  x: number;
+  z: number;
+}
+
+interface Sample extends GroundPoint {
+  time: number;
+}
+
+export interface Grip {
+  held: boolean;
+  point: GroundPoint;
+  velocity: GroundPoint | null;
+  seed: number;
+  grab: (point: GroundPoint, time: number) => void;
+  move: (point: GroundPoint, time: number) => void;
+  release: (time: number) => boolean;
+  cancel: () => void;
+}
+
+export function createGrip(): Grip {
+  let samples: Sample[] = [];
   let travel = 0;
 
-  const grip = {
+  const grip: Grip = {
     held: false,
     point: { x: 0, z: 0 },
     velocity: null,

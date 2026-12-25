@@ -1,3 +1,52 @@
+export type Color = 'green' | 'yellow' | 'red';
+export type Face = 'brain' | 'escape' | 'shot';
+export type Phase =
+  | 'idle'
+  | 'clearing'
+  | 'sorting'
+  | 'drawing'
+  | 'drawn'
+  | 'rolling'
+  | 'rolled'
+  | 'busted'
+  | 'won'
+  | 'lost';
+
+export interface DieState {
+  id: string;
+  color: Color;
+  faceIndex: number;
+}
+
+export interface Player {
+  name: string;
+  score: number;
+}
+
+export interface GameState {
+  phase: Phase;
+  players: Player[];
+  order: number[];
+  position: number;
+  round: number;
+  tiebreak: boolean;
+  winner: number | null;
+  brains: number;
+  shots: number;
+  box: DieState[];
+  hand: DieState[];
+  brainDice: DieState[];
+  shotDice: DieState[];
+}
+
+export type Action =
+  | { type: 'start'; names?: string[] }
+  | { type: 'reset' }
+  | { type: 'draw' }
+  | { type: 'roll'; randoms: number[] }
+  | { type: 'endTurn' }
+  | { type: 'advance'; from: Phase; randoms: number[] };
+
 export const WINNING_SCORE = 13;
 export const SOLO_TURNS = 10;
 export const MAX_SHOTS = 3;
@@ -5,25 +54,27 @@ export const HAND_SIZE = 3;
 export const MAX_PLAYERS = 5;
 export const MAX_NAME_LENGTH = 12;
 
-export const FACES = {
+export const COLORS: Color[] = ['green', 'yellow', 'red'];
+
+export const FACES: Record<Color, Face[]> = {
   green: ['brain', 'brain', 'brain', 'escape', 'escape', 'shot'],
   yellow: ['brain', 'brain', 'escape', 'escape', 'shot', 'shot'],
   red: ['brain', 'escape', 'escape', 'shot', 'shot', 'shot'],
 };
 
-const COUNTS = { green: 6, yellow: 4, red: 3 };
+const COUNTS: Record<Color, number> = { green: 6, yellow: 4, red: 3 };
 
-export const ALL_DICE = Object.entries(COUNTS).flatMap(([color, count]) =>
-  Array.from({ length: count }, (_, i) => ({ id: `${color}-${i}`, color, faceIndex: 0 })),
+export const ALL_DICE: DieState[] = COLORS.flatMap((color) =>
+  Array.from({ length: COUNTS[color] }, (_, i) => ({ id: `${color}-${i}`, color, faceIndex: 0 })),
 );
 
-export const faceOf = (die) => FACES[die.color][die.faceIndex];
+export const faceOf = (die: Pick<DieState, 'color' | 'faceIndex'>) => FACES[die.color][die.faceIndex];
 
-export const countFace = (dice, face) => dice.filter((die) => faceOf(die) === face).length;
+export const countFace = (dice: Pick<DieState, 'color' | 'faceIndex'>[], face: Face) => dice.filter((die) => faceOf(die) === face).length;
 
-const SHOWCASE = { 'green-0': 0, 'yellow-0': 2, 'red-0': 5 };
+const SHOWCASE: Record<string, number> = { 'green-0': 0, 'yellow-0': 2, 'red-0': 5 };
 
-export const initialState = {
+export const initialState: GameState = {
   phase: 'idle',
   players: [],
   order: [],
@@ -42,25 +93,25 @@ export const initialState = {
   shotDice: [],
 };
 
-export const isOver = (state) => ['won', 'lost'].includes(state.phase);
-export const canStart = (state) => state.phase === 'idle' || isOver(state);
-export const canDraw = (state) => state.phase === 'rolled';
-export const canRoll = (state) => state.phase === 'drawn';
-export const canEndTurn = (state) => state.phase === 'rolled';
+export const isOver = (state: GameState) => ['won', 'lost'].includes(state.phase);
+export const canStart = (state: GameState) => state.phase === 'idle' || isOver(state);
+export const canDraw = (state: GameState) => state.phase === 'rolled';
+export const canRoll = (state: GameState) => state.phase === 'drawn';
+export const canEndTurn = (state: GameState) => state.phase === 'rolled';
 
-export const isSolo = (state) => state.players.length === 1;
-export const currentIndex = (state) => state.order[state.position];
-export const currentPlayer = (state) => state.players[currentIndex(state)];
-export const topScore = (state) => Math.max(0, ...state.players.map(({ score }) => score));
-export const isFinalRound = (state) =>
+export const isSolo = (state: GameState) => state.players.length === 1;
+export const currentIndex = (state: GameState) => state.order[state.position];
+export const currentPlayer = (state: GameState) => state.players[currentIndex(state)];
+export const topScore = (state: GameState) => Math.max(0, ...state.players.map(({ score }) => score));
+export const isFinalRound = (state: GameState) =>
   !isSolo(state) && !state.tiebreak && topScore(state) >= WINNING_SCORE;
 
-export const cleanNames = (names) =>
+export const cleanNames = (names: string[]) =>
   names
     .slice(0, MAX_PLAYERS)
     .map((name, i) => name.trim().slice(0, MAX_NAME_LENGTH).trim() || `Player ${i + 1}`);
 
-const beginTurn = (state) => ({
+const beginTurn = (state: GameState): GameState => ({
   ...state,
   phase: 'clearing',
   brains: 0,
@@ -71,7 +122,7 @@ const beginTurn = (state) => ({
   shotDice: [],
 });
 
-const startGame = (state, names) => {
+const startGame = (state: GameState, names?: string[]): GameState => {
   const players = names
     ? cleanNames(names).map((name) => ({ name, score: 0 }))
     : state.players.map((player) => ({ ...player, score: 0 }));
@@ -88,7 +139,7 @@ const startGame = (state, names) => {
   });
 };
 
-const finishRound = (state) => {
+const finishRound = (state: GameState): GameState => {
   const nextRound = { ...state, position: 0, round: state.round + 1 };
   const best = topScore(state);
 
@@ -104,7 +155,7 @@ const finishRound = (state) => {
   return beginTurn({ ...nextRound, order: leaders, tiebreak: true });
 };
 
-const finishTurn = (state, gained) => {
+const finishTurn = (state: GameState, gained: number): GameState => {
   const scored = {
     ...state,
     players: state.players.map((player, i) =>
@@ -117,9 +168,9 @@ const finishTurn = (state, gained) => {
   return finishRound(scored);
 };
 
-const setAside = (state) => {
-  const pick = (face) => state.hand.filter((die) => faceOf(die) === face);
-  const next = {
+const setAside = (state: GameState): GameState => {
+  const pick = (face: Face) => state.hand.filter((die) => faceOf(die) === face);
+  const next: GameState = {
     ...state,
     phase: 'sorting',
     hand: pick('escape'),
@@ -130,7 +181,7 @@ const setAside = (state) => {
   return { ...next, box: [...next.box, ...next.brainDice], brainDice: [] };
 };
 
-const fillHand = (state, randoms) => {
+const fillHand = (state: GameState, randoms: number[]): GameState => {
   const box = [...state.box];
   const drawn = randoms
     .slice(0, HAND_SIZE - state.hand.length)
@@ -138,7 +189,7 @@ const fillHand = (state, randoms) => {
   return { ...state, phase: 'drawing', box, hand: [...state.hand, ...drawn] };
 };
 
-const settleRoll = (state) => {
+const settleRoll = (state: GameState): GameState => {
   const shots = state.shots + countFace(state.hand, 'shot');
   return {
     ...state,
@@ -148,7 +199,7 @@ const settleRoll = (state) => {
   };
 };
 
-export function reducer(state, action) {
+export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'start':
       return canStart(state) ? startGame(state, action.names) : state;

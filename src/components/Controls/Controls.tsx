@@ -10,20 +10,25 @@ import {
   isOver,
   isSolo,
 } from '../../game/rules';
+import type { DieState, Face, GameState } from '../../game/rules';
+import type { Act } from '../../game/useGame';
 import style from './controls.module.css';
 
-const FACE_WORDS = { brain: 'brain', escape: 'footprint', shot: 'shot' };
+const FACE_WORDS: [Face, string][] = [
+  ['brain', 'brain'],
+  ['escape', 'footprint'],
+  ['shot', 'shot'],
+];
 
-const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-const describeRoll = (hand) =>
-  Object.entries(FACE_WORDS)
-    .map(([face, word]) => [countFace(hand, face), word])
-    .filter(([count]) => count > 0)
-    .map(([count, word]) => plural(count, word))
+const describeRoll = (hand: DieState[]) =>
+  FACE_WORDS.map(([face, word]) => ({ count: countFace(hand, face), word }))
+    .filter(({ count }) => count > 0)
+    .map(({ count, word }) => plural(count, word))
     .join(', ');
 
-function describeChase(state) {
+function describeChase(state: GameState) {
   if (!isFinalRound(state) && !state.tiebreak) return '';
   const rivals = state.order.filter((i) => i !== currentIndex(state));
   const best = Math.max(...rivals.map((i) => state.players[i].score));
@@ -32,7 +37,7 @@ function describeChase(state) {
   return missing === 0 ? ' Tied for the lead.' : ' In the lead.';
 }
 
-function describe(state, throwable) {
+function describe(state: GameState, throwable: boolean) {
   const { phase, hand, brains, round, winner } = state;
   const { name, score } = isOver(state) ? state.players[winner ?? 0] : currentPlayer(state);
   const address = isSolo(state) ? '' : `${name}: `;
@@ -62,13 +67,19 @@ function describe(state, throwable) {
   }
 }
 
-function headlineOf(state) {
+function headlineOf(state: GameState) {
   if (state.phase === 'lost') return 'Game over';
   if (state.phase !== 'won') return null;
-  return isSolo(state) ? 'Victory' : `${state.players[state.winner].name} wins`;
+  return isSolo(state) ? 'Victory' : `${state.players[state.winner ?? 0].name} wins`;
 }
 
-function buttonsOf(state) {
+interface Button {
+  label: string;
+  action: Parameters<Act>[0];
+  ready: boolean;
+}
+
+function buttonsOf(state: GameState): Button[] {
   if (isOver(state)) {
     return [
       { label: 'PLAY AGAIN', action: 'start', ready: true },
@@ -84,7 +95,13 @@ function buttonsOf(state) {
   ];
 }
 
-export default function Controls({ state, act, throwable }) {
+interface ControlsProps {
+  state: GameState;
+  act: Act;
+  throwable: boolean;
+}
+
+export default function Controls({ state, act, throwable }: ControlsProps) {
   const headline = headlineOf(state);
 
   return (

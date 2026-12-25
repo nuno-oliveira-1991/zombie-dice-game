@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useReducer } from 'react';
 import { initialState, reducer } from './rules';
+import type { Phase } from './rules';
 import { mixRandoms } from './shake';
 
-export const PHASE_MS = {
+type Move = 'start' | 'reset' | 'draw' | 'roll' | 'endTurn';
+export type Act = (type: Move, names?: string[]) => void;
+
+const PHASE_MS: Partial<Record<Phase, number>> = {
   clearing: 550,
   sorting: 550,
   drawing: 750,
@@ -17,18 +21,22 @@ export function useGame() {
   const { phase } = state;
 
   useEffect(() => {
-    if (!(phase in PHASE_MS)) return undefined;
+    const delay = PHASE_MS[phase];
+    if (delay === undefined) return undefined;
     const timer = setTimeout(
       () => dispatch({ type: 'advance', from: phase, randoms: randoms() }),
-      PHASE_MS[phase],
+      delay,
     );
     return () => clearTimeout(timer);
   }, [phase]);
 
-  const act = useCallback((type, payload) => dispatch({ ...payload, type, randoms: randoms() }), []);
-  const throwDice = useCallback(
-    (seed) => dispatch({ type: 'roll', randoms: mixRandoms(randoms(), seed) }),
+  const act = useCallback<Act>(
+    (type, names) => dispatch({ type, names, randoms: randoms() }),
     [],
   );
-  return [state, act, throwDice];
+  const throwDice = useCallback(
+    (seed: number) => dispatch({ type: 'roll', randoms: mixRandoms(randoms(), seed) }),
+    [],
+  );
+  return [state, act, throwDice] as const;
 }

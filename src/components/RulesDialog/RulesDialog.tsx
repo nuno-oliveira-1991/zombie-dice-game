@@ -1,15 +1,22 @@
 import { useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import {
   ALL_DICE,
+  COLORS,
   FACES,
   MAX_PLAYERS,
   SOLO_TURNS,
   WINNING_SCORE,
   countFace,
 } from '../../game/rules';
+import type { Color, Face } from '../../game/rules';
 import style from './rules-dialog.module.css';
 
-const FACE_COLUMNS = { brain: 'Brains', escape: 'Footprints', shot: 'Shots' };
+const FACE_COLUMNS: [Face, string][] = [
+  ['brain', 'Brains'],
+  ['escape', 'Footprints'],
+  ['shot', 'Shots'],
+];
 
 const LINKS = {
   game: 'https://www.sjgames.com/dice/zombiedice/',
@@ -17,10 +24,10 @@ const LINKS = {
   publisher: 'https://www.sjgames.com/',
 };
 
-const countColor = (color) => ALL_DICE.filter((die) => die.color === color).length;
-const facesOf = (color) => FACES[color].map((_, faceIndex) => ({ color, faceIndex }));
+const countColor = (color: Color) => ALL_DICE.filter((die) => die.color === color).length;
+const facesOf = (color: Color) => FACES[color].map((_, faceIndex) => ({ color, faceIndex }));
 
-function Link({ to, children }) {
+function Link({ to, children }: { to: keyof typeof LINKS; children: ReactNode }) {
   return (
     <a href={LINKS[to]} target="_blank" rel="noreferrer">
       {children}
@@ -28,17 +35,24 @@ function Link({ to, children }) {
   );
 }
 
-export default function RulesDialog({ open, onClose, onQuit }) {
-  const dialog = useRef(null);
-  const title = useRef(null);
+interface RulesDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onQuit: (() => void) | null;
+}
+
+export default function RulesDialog({ open, onClose, onQuit }: RulesDialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
+    if (!dialog.current) return;
     if (!open) {
       dialog.current.close();
       return;
     }
     dialog.current.showModal();
-    title.current.focus();
+    title.current?.focus();
     dialog.current.scrollTop = 0;
   }, [open]);
 
@@ -91,7 +105,7 @@ export default function RulesDialog({ open, onClose, onQuit }) {
         <thead>
           <tr>
             <th scope="col">Dice</th>
-            {Object.entries(FACE_COLUMNS).map(([face, label]) => (
+            {FACE_COLUMNS.map(([face, label]) => (
               <th key={face} scope="col">
                 {label}
               </th>
@@ -99,12 +113,12 @@ export default function RulesDialog({ open, onClose, onQuit }) {
           </tr>
         </thead>
         <tbody>
-          {Object.keys(FACES).map((color) => (
+          {COLORS.map((color) => (
             <tr key={color}>
               <th scope="row" className={style[color]}>
                 {countColor(color)} {color}
               </th>
-              {Object.keys(FACE_COLUMNS).map((face) => (
+              {FACE_COLUMNS.map(([face]) => (
                 <td key={face}>{countFace(facesOf(color), face)}</td>
               ))}
             </tr>
