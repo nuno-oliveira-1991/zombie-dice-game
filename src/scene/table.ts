@@ -24,7 +24,7 @@ export interface Table {
   replay: (slot: number, ms: number, position: Vector3, quaternion: Quaternion) => void;
 }
 
-const SPREAD = 1.2;
+const SPREAD = 0.9;
 
 const STEP = 1 / 120;
 const GRAVITY = 42;
@@ -52,7 +52,7 @@ const TWIST_STEPS = 0.32 / STEP;
 const CALM = 0.12;
 const CALM_STEPS = 10;
 const FLAT = 0.995;
-const GROUNDED = 0.6;
+const GROUNDED = DIE_SIZE * 0.6;
 const TIRE_AFTER = 1.6 / STEP;
 const NUDGE_EVERY = 1.6 / STEP;
 const MAX_STEPS = 6 / STEP;

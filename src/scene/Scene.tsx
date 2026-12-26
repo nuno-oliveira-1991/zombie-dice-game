@@ -3,6 +3,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
   Color,
   Fog,
+  FrontSide,
   MathUtils,
   MeshPhysicalMaterial,
   NeutralToneMapping,
@@ -55,6 +56,7 @@ function createMaterials(images: HTMLImageElement[]) {
           const texture = createFaceTexture(images[i], color);
           const material = new MeshPhysicalMaterial({
             map: texture,
+            shadowSide: FrontSide,
             emissive: '#ffffff',
             emissiveMap: texture,
             emissiveIntensity: 0.45,
@@ -229,7 +231,8 @@ function StreetLamp({ phase }: { phase: Phase }) {
       shadow-mapSize={[2048, 2048]}
       shadow-camera-near={6}
       shadow-camera-far={40}
-      shadow-bias={-0.0004}
+      shadow-focus={0.75}
+      shadow-bias={-0.0002}
       shadow-normalBias={0.02}
     />
   );

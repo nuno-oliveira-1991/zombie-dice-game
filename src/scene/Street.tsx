@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { DoubleSide, Vector2 } from 'three';
+import { DoubleSide, FrontSide, Vector2 } from 'three';
 import type { Texture } from 'three';
 import type { GroundPoint } from './grip';
 import { WALL } from './layout';
@@ -74,6 +74,7 @@ function Wall({ x, z, length, turned = false }: WallProps) {
           color={side === 2 ? '#ffffff' : '#7c7a72'}
           map={side === 2 ? hazard : null}
           roughness={0.9}
+          shadowSide={FrontSide}
         />
       ))}
     </mesh>

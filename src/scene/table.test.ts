@@ -5,7 +5,7 @@ import { swayPoint } from './grip.ts';
 import type { GroundPoint } from './grip.ts';
 import { BALL_RADIUS, HOLD_HEIGHT, chooseLayout, holdPoint } from './layout.ts';
 import type { Layout } from './layout.ts';
-import { DIE_RADIUS, topSide } from './motion.ts';
+import { DIE_RADIUS, DIE_SIZE, topSide } from './motion.ts';
 import { createTable } from './table.ts';
 import type { Table } from './table.ts';
 
@@ -60,15 +60,15 @@ test('thrown dice stay inside the pit and come to rest flat, on the face that is
       for (const slot of SLOTS) {
         for (let time = 0; time <= ms; time += 25) {
           table.replay(slot, time, position, quaternion);
-          assert.ok(Math.abs(position.x - pit.x) < pit.halfWidth - 0.3);
-          assert.ok(Math.abs(position.z - pit.z) < pit.halfDepth - 0.3);
-          assert.ok(position.y > 0.3);
+          assert.ok(Math.abs(position.x - pit.x) < pit.halfWidth - DIE_SIZE * 0.3);
+          assert.ok(Math.abs(position.z - pit.z) < pit.halfDepth - DIE_SIZE * 0.3);
+          assert.ok(position.y > DIE_SIZE * 0.3);
         }
         table.replay(slot, Infinity, position, quaternion);
         const { side, upright } = topSide(quaternion);
         assert.equal(side, faces[slot]);
         assert.ok(upright > 1 - 1e-6);
-        assert.ok(Math.abs(position.y - 0.5) < 1e-6);
+        assert.ok(Math.abs(position.y - DIE_SIZE / 2) < 1e-6);
       }
     }
   }
@@ -148,7 +148,7 @@ test('shaking tumbles every die and keeps them in the pit', () => {
         turned[i] += before[i].angleTo(new Quaternion(q.x, q.y, q.z, q.w));
         assert.ok(Math.abs(position.x - layout.pit.x) < layout.pit.halfWidth);
         assert.ok(Math.abs(position.z - layout.pit.z) < layout.pit.halfDepth);
-        assert.ok(position.y > 0.4 && position.y < 5);
+        assert.ok(position.y > DIE_SIZE * 0.4 && position.y < 5);
       });
     }
     turned.forEach((angle) => assert.ok(angle > Math.PI));
@@ -158,7 +158,7 @@ test('shaking tumbles every die and keeps them in the pit', () => {
 const ballOverflow = ({ ball, dice }: Table) => {
   if (!ball) return Infinity;
   const center = new Vector3(ball.center.x, ball.center.y, ball.center.z);
-  const corner = 0.5 - DIE_RADIUS;
+  const corner = DIE_SIZE / 2 - DIE_RADIUS;
   let furthest = 0;
   for (const { position, quaternion: q } of dice) {
     for (let i = 0; i < 8; i++) {

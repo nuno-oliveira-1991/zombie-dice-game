@@ -29,8 +29,8 @@ type Point = [number, number, number];
 
 const PAD = 0.14;
 
-export const WALL = { height: 0.65, thickness: 0.36 };
-export const BALL_RADIUS = 1.75;
+export const WALL = { height: 0.5, thickness: 0.36 };
+export const BALL_RADIUS = 1.4;
 export const HOLD_HEIGHT = BALL_RADIUS + 0.05;
 
 const zone = (
@@ -49,8 +49,8 @@ const zone = (
 const WIDE: Layout = {
   elevation: 56,
   cup: { x: 0, z: -3.7 },
-  spacing: 1.8,
-  hover: { y: 0.95, z: 1 },
+  spacing: 1.4,
+  hover: { y: 0.72, z: 1 },
   pit: { x: 0, z: 0.7, halfWidth: 4.6, halfDepth: 2.5 },
   brains: zone('BRAINS', -3.4, -2.7, 5, 2, 0.74),
   shots: zone('SHOTS', 4.14, -2.7, 3, 2, 0.74),
@@ -59,8 +59,8 @@ const WIDE: Layout = {
 const TALL: Layout = {
   elevation: 66,
   cup: { x: 0, z: -3.6 },
-  spacing: 1.75,
-  hover: { y: 0.95, z: 2 },
+  spacing: 1.4,
+  hover: { y: 0.72, z: 2 },
   pit: { x: 0, z: 1.6, halfWidth: 3, halfDepth: 3.3 },
   brains: zone('BRAINS', -2.3, -2.55, 3, 4, 0.6),
   shots: zone('SHOTS', 2.3, -2.55, 3, 2, 0.6),
@@ -68,7 +68,7 @@ const TALL: Layout = {
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-const HAND_ROOM = 1.5;
+const HAND_ROOM = 1.2;
 
 export const holdPoint = ({ pit }: Layout, { x, z }: GroundPoint): GroundPoint => ({
   x: clamp(x, pit.x - pit.halfWidth + HAND_ROOM, pit.x + pit.halfWidth - HAND_ROOM),

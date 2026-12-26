@@ -2,8 +2,8 @@ import { Matrix4, Quaternion, Vector3 } from 'three';
 
 type Triple = [number, number, number];
 
-export const DIE_SIZE = 1;
-export const DIE_RADIUS = 0.13;
+export const DIE_SIZE = 0.75;
+export const DIE_RADIUS = 0.1;
 
 const SIDE_VECTORS: [Triple, Triple][] = [
   [[1, 0, 0], [0, 1, 0]],

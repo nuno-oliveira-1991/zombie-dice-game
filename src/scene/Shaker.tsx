@@ -11,7 +11,7 @@ const SEGMENTS = 96;
 const RING: [number, number, number, number, number, number] = [
   1.03, 1.1, SEGMENTS, 1, Math.PI / 2, -2 * Math.PI,
 ];
-const STILL_RADIUS = 1.9;
+const STILL_RADIUS = 1.5;
 const GENTLE = new Color('#ffd51f');
 const HARD = new Color('#ff5a4a');
 

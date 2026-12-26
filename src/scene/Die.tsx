@@ -6,7 +6,7 @@ import type { DieState } from '../game/rules';
 import type { Grip, GroundPoint } from './grip';
 import type { Layout } from './layout';
 import { holdPoint, pilePosition, slotPosition } from './layout';
-import { clamp01, faceUp, restHeight, smooth } from './motion';
+import { DIE_SIZE, clamp01, faceUp, restHeight, smooth } from './motion';
 import type { Table } from './table';
 
 export type Place = 'cup' | 'hover' | 'table' | 'brains' | 'shots';
@@ -45,7 +45,7 @@ interface DieProps {
 }
 
 const ASIDE_SCALE = 0.76;
-const PILE_SCALE = 0.42;
+const PILE_SIZE = 0.42;
 const HOVER_AXIS = new Vector3(0.45, 1, 0.25).normalize();
 
 const jitter = (amount: number) => (Math.random() - 0.5) * 2 * amount;
@@ -56,15 +56,15 @@ function targetPose(place: Place, slot: number, faceIndex: number, layout: Layou
   switch (place) {
     case 'cup':
       return {
-        position: new Vector3(...pilePosition(cup, slot, PILE_SCALE)),
+        position: new Vector3(...pilePosition(cup, slot, PILE_SIZE)),
         quaternion: faceUp(Math.floor(Math.random() * 6), jitter(3)),
-        scale: PILE_SCALE,
+        scale: PILE_SIZE / DIE_SIZE,
       };
     case 'hover':
       return { position: new Vector3(x, hover.y, hover.z), quaternion: new Quaternion().random(), scale: 1 };
     case 'table':
       return {
-        position: new Vector3(x + jitter(0.12), 0.5, pit.z + jitter(0.4)),
+        position: new Vector3(x + jitter(0.12), DIE_SIZE / 2, pit.z + jitter(0.4)),
         quaternion: faceUp(faceIndex, jitter(0.35)),
         scale: 1,
       };
@@ -74,7 +74,7 @@ function targetPose(place: Place, slot: number, faceIndex: number, layout: Layou
       return {
         position: new Vector3(spot.x, size * (0.5 + spot.layer), spot.z),
         quaternion: faceUp(faceIndex, jitter(0.08)),
-        scale: size,
+        scale: size / DIE_SIZE,
       };
     }
   }
@@ -98,7 +98,7 @@ function follow(
   height: number,
   delta: number,
 ) {
-  goal.set(point.x + (slot - 1) * 1.2, height, point.z);
+  goal.set(point.x + (slot - 1) * 0.95, height, point.z);
   position.lerp(goal, 1 - Math.exp(-15 * delta));
   scale.setScalar(1);
 }
