@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
-import { MAX_NAME_LENGTH, MAX_PLAYERS, SOLO_TURNS, WINNING_SCORE } from '../../game/rules';
+import { MAX_NAME_LENGTH, MAX_PLAYERS, WINNING_SCORE } from '../../game/rules';
 import { loadNames, saveNames } from './savedNames';
 import style from './setup.module.css';
 
@@ -64,7 +64,7 @@ export default function Setup({ onStart, onRules }: SetupProps) {
       </fieldset>
       <p>
         {fields.length === 1
-          ? `Solo challenge: eat ${WINNING_SCORE} brains in ${SOLO_TURNS} turns.`
+          ? `You play against the computer. Reaching ${WINNING_SCORE} brains starts the final round.`
           : `Take turns on this device. Reaching ${WINNING_SCORE} brains starts the final round.`}
       </p>
       <div className="buttons">

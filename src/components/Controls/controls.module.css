@@ -21,6 +21,19 @@
   }
 }
 
+.controls button.shake {
+  --fill: color-mix(in srgb, var(--red) calc(var(--charge) * 100%), var(--yellow));
+  background: linear-gradient(
+    90deg,
+    var(--fill) calc(var(--charge) * 100%),
+    var(--paint) calc(var(--charge) * 100%)
+  );
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 @media (max-height: 30rem) and (min-width: 40rem) {
   .controls {
     display: grid;

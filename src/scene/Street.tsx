@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 import { DoubleSide, Vector2 } from 'three';
 import type { Texture } from 'three';
 import type { GroundPoint } from './grip';
-import type { Layout, ZoneLayout } from './layout';
-import { createAsphaltTexture, createRoadLineTexture, createZoneTexture } from './textures';
+import { WALL } from './layout';
+import type { Layout, Pit as PitLayout, ZoneLayout } from './layout';
+import { createAsphaltTexture, createFeltTexture, createHazardTexture, createRoadLineTexture, createZoneTexture } from './textures';
 
 const GROUND = 72;
 
@@ -30,7 +31,7 @@ function Zone({ zone, color }: { zone: ZoneLayout; color: string }) {
 
 const BUCKET = [
   [0, 0.02],
-  [0.78, 0.02],
+  [0.78, 0],
   [0.82, 0.06],
   [0.9, 0.55],
   [0.93, 0.58],
@@ -51,8 +52,54 @@ function Bucket({ x, z }: GroundPoint) {
   );
 }
 
+interface WallProps extends GroundPoint {
+  length: number;
+  turned?: boolean;
+}
+
+function Wall({ x, z, length, turned = false }: WallProps) {
+  const hazard = useMemo(() => createHazardTexture(length), [length]);
+  return (
+    <mesh
+      position={[x, WALL.height / 2, z]}
+      rotation-y={turned ? Math.PI / 2 : 0}
+      castShadow
+      receiveShadow
+    >
+      <boxGeometry args={[length, WALL.height, WALL.thickness]} />
+      {[0, 1, 2, 3, 4, 5].map((side) => (
+        <meshStandardMaterial
+          key={side}
+          attach={`material-${side}`}
+          color={side === 2 ? '#ffffff' : '#7c7a72'}
+          map={side === 2 ? hazard : null}
+          roughness={0.9}
+        />
+      ))}
+    </mesh>
+  );
+}
+
+function Pit({ pit: { x, z, halfWidth, halfDepth }, floor }: { pit: PitLayout; floor: Texture }) {
+  const across = halfWidth + WALL.thickness / 2;
+  const along = halfDepth + WALL.thickness / 2;
+  return (
+    <>
+      <mesh position={[x, 0.006, z]} rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[halfWidth * 2, halfDepth * 2]} />
+        <meshStandardMaterial map={floor} color="#8fa596" roughness={1} />
+      </mesh>
+      <Wall x={x} z={z - along} length={(across + WALL.thickness / 2) * 2} />
+      <Wall x={x} z={z + along} length={(across + WALL.thickness / 2) * 2} />
+      <Wall x={x - across} z={z} length={halfDepth * 2} turned />
+      <Wall x={x + across} z={z} length={halfDepth * 2} turned />
+    </>
+  );
+}
+
 export default function Street({ layout }: { layout: Layout }) {
   const asphalt = useMemo(() => createAsphaltTexture(GROUND / 8), []);
+  const felt = useMemo(() => createFeltTexture(), []);
   const roadLine = useMemo(() => createRoadLineTexture(), []);
 
   return (
@@ -61,9 +108,10 @@ export default function Street({ layout }: { layout: Layout }) {
         <planeGeometry args={[GROUND, GROUND]} />
         <meshStandardMaterial map={asphalt} bumpMap={asphalt} bumpScale={1.5} roughness={0.92} />
       </mesh>
-      <Paint texture={roadLine} x={0} z={layout.cup.z - 2.6} width={40} depth={0.9} />
+      <Paint texture={roadLine} x={0} z={layout.cup.z - 2.9} width={40} depth={0.9} />
       <Zone zone={layout.brains} color="#ece8dc" />
       <Zone zone={layout.shots} color="#ece8dc" />
+      <Pit pit={layout.pit} floor={felt} />
       <Bucket {...layout.cup} />
     </>
   );

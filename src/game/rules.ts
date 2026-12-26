@@ -9,8 +9,7 @@ export type Phase =
   | 'rolling'
   | 'rolled'
   | 'busted'
-  | 'won'
-  | 'lost';
+  | 'won';
 
 export interface DieState {
   id: string;
@@ -21,6 +20,7 @@ export interface DieState {
 export interface Player {
   name: string;
   score: number;
+  computer: boolean;
 }
 
 export interface GameState {
@@ -37,22 +37,23 @@ export interface GameState {
   hand: DieState[];
   brainDice: DieState[];
   shotDice: DieState[];
+  rollMs: number;
 }
 
 export type Action =
   | { type: 'start'; names?: string[] }
   | { type: 'reset' }
   | { type: 'draw' }
-  | { type: 'roll'; randoms: number[] }
+  | { type: 'roll'; faces: number[]; ms: number }
   | { type: 'endTurn' }
   | { type: 'advance'; from: Phase; randoms: number[] };
 
 export const WINNING_SCORE = 13;
-export const SOLO_TURNS = 10;
 export const MAX_SHOTS = 3;
 export const HAND_SIZE = 3;
 export const MAX_PLAYERS = 5;
 export const MAX_NAME_LENGTH = 12;
+export const COMPUTER_NAME = 'Computer';
 
 export const COLORS: Color[] = ['green', 'yellow', 'red'];
 
@@ -91,25 +92,34 @@ export const initialState: GameState = {
   })),
   brainDice: [],
   shotDice: [],
+  rollMs: 0,
 };
 
-export const isOver = (state: GameState) => ['won', 'lost'].includes(state.phase);
+export const isOver = (state: GameState) => state.phase === 'won';
 export const canStart = (state: GameState) => state.phase === 'idle' || isOver(state);
 export const canDraw = (state: GameState) => state.phase === 'rolled';
 export const canRoll = (state: GameState) => state.phase === 'drawn';
 export const canEndTurn = (state: GameState) => state.phase === 'rolled';
 
-export const isSolo = (state: GameState) => state.players.length === 1;
 export const currentIndex = (state: GameState) => state.order[state.position];
 export const currentPlayer = (state: GameState) => state.players[currentIndex(state)];
+export const hasComputer = (state: GameState) => state.players.some(({ computer }) => computer);
+export const isComputerTurn = (state: GameState) =>
+  state.phase !== 'idle' && !isOver(state) && currentPlayer(state).computer;
 export const topScore = (state: GameState) => Math.max(0, ...state.players.map(({ score }) => score));
-export const isFinalRound = (state: GameState) =>
-  !isSolo(state) && !state.tiebreak && topScore(state) >= WINNING_SCORE;
+export const isFinalRound = (state: GameState) => !state.tiebreak && topScore(state) >= WINNING_SCORE;
 
 export const cleanNames = (names: string[]) =>
   names
     .slice(0, MAX_PLAYERS)
     .map((name, i) => name.trim().slice(0, MAX_NAME_LENGTH).trim() || `Player ${i + 1}`);
+
+const seatPlayers = (names: string[]): Player[] => {
+  const people = cleanNames(names).map((name) => ({ name, score: 0, computer: false }));
+  return people.length === 1
+    ? [...people, { name: COMPUTER_NAME, score: 0, computer: true }]
+    : people;
+};
 
 const beginTurn = (state: GameState): GameState => ({
   ...state,
@@ -124,7 +134,7 @@ const beginTurn = (state: GameState): GameState => ({
 
 const startGame = (state: GameState, names?: string[]): GameState => {
   const players = names
-    ? cleanNames(names).map((name) => ({ name, score: 0 }))
+    ? seatPlayers(names)
     : state.players.map((player) => ({ ...player, score: 0 }));
   if (players.length === 0) return state;
   const first = names ? 0 : (state.winner ?? 0);
@@ -142,12 +152,6 @@ const startGame = (state: GameState, names?: string[]): GameState => {
 const finishRound = (state: GameState): GameState => {
   const nextRound = { ...state, position: 0, round: state.round + 1 };
   const best = topScore(state);
-
-  if (isSolo(state)) {
-    if (best >= WINNING_SCORE) return { ...state, phase: 'won', winner: 0 };
-    if (state.round >= SOLO_TURNS) return { ...state, phase: 'lost' };
-    return beginTurn(nextRound);
-  }
 
   if (best < WINNING_SCORE) return beginTurn(nextRound);
   const leaders = state.order.filter((i) => state.players[i].score === best);
@@ -215,10 +219,8 @@ export function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         phase: 'rolling',
-        hand: state.hand.map((die, i) => ({
-          ...die,
-          faceIndex: Math.floor(action.randoms[i] * 6),
-        })),
+        rollMs: action.ms,
+        hand: state.hand.map((die, i) => ({ ...die, faceIndex: action.faces[i] })),
       };
 
     case 'endTurn':

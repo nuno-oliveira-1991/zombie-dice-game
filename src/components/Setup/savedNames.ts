@@ -1,7 +1,7 @@
 import { MAX_PLAYERS } from '../../game/rules';
 
 const KEY = 'zombie-dice-players';
-const DEFAULT_NAMES = ['', ''];
+const DEFAULT_NAMES = [''];
 
 export function loadNames(): string[] {
   try {

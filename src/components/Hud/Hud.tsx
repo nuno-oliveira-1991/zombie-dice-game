@@ -1,12 +1,9 @@
 import {
   COLORS,
   MAX_SHOTS,
-  SOLO_TURNS,
-  WINNING_SCORE,
   currentIndex,
   isFinalRound,
   isOver,
-  isSolo,
 } from '../../game/rules';
 import type { GameState } from '../../game/rules';
 import style from './hud.module.css';
@@ -14,7 +11,7 @@ import style from './hud.module.css';
 interface StatProps {
   label: string;
   value: number;
-  of?: number | false;
+  of?: number;
   tone?: 'green' | 'red';
 }
 
@@ -41,10 +38,7 @@ function Players({ state }: { state: GameState }) {
           className={state.order.includes(i) ? undefined : style.out}
         >
           <span className={style.name}>{name}</span>
-          <span className={style.score}>
-            {score}
-            {isSolo(state) && <small>/{WINNING_SCORE}</small>}
-          </span>
+          <span className={style.score}>{score}</span>
         </li>
       ))}
     </ol>
@@ -52,7 +46,6 @@ function Players({ state }: { state: GameState }) {
 }
 
 function roundLabel(state: GameState) {
-  if (isSolo(state)) return 'Turn';
   if (state.tiebreak) return 'Tiebreaker';
   return isFinalRound(state) ? 'Final round' : 'Round';
 }
@@ -83,7 +76,7 @@ export default function Hud({ state, onRules }: HudProps) {
         </button>
       </div>
       <dl className={style.stats}>
-        <Stat label={roundLabel(state)} value={round} of={isSolo(state) && SOLO_TURNS} />
+        <Stat label={roundLabel(state)} value={round} />
         <Stat label="Brains" value={brains} tone="green" />
         <Stat label="Shots" value={shots} of={MAX_SHOTS} tone="red" />
         <div className={`${style.stat} ${style.box}`}>

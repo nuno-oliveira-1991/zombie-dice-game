@@ -1,17 +1,21 @@
+import { useSyncExternalStore } from 'react';
+import type { CSSProperties } from 'react';
 import {
-  WINNING_SCORE,
   canDraw,
   canEndTurn,
   canRoll,
   countFace,
   currentIndex,
   currentPlayer,
+  hasComputer,
+  isComputerTurn,
   isFinalRound,
   isOver,
-  isSolo,
 } from '../../game/rules';
 import type { DieState, Face, GameState } from '../../game/rules';
 import type { Act } from '../../game/useGame';
+import type { Grip } from '../../scene/grip';
+import { useShakeButton } from './useShakeButton';
 import style from './controls.module.css';
 
 const FACE_WORDS: [Face, string][] = [
@@ -37,45 +41,55 @@ function describeChase(state: GameState) {
   return missing === 0 ? ' Tied for the lead.' : ' In the lead.';
 }
 
-function describe(state: GameState, throwable: boolean) {
+const DROP_LIMIT = 0.25;
+
+function describeShake(charge: number, draggable: boolean) {
+  if (charge === 1) return 'let go for a full throw.';
+  if (charge > DROP_LIMIT) return 'let go to throw.';
+  if (charge > 0) return 'let go to drop, shake to throw.';
+  return draggable ? 'drag the dice or hold SHAKE.' : 'hold SHAKE to shake the dice.';
+}
+
+const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function describe(state: GameState, charge: number, draggable: boolean) {
   const { phase, hand, brains, round, winner } = state;
-  const { name, score } = isOver(state) ? state.players[winner ?? 0] : currentPlayer(state);
-  const address = isSolo(state) ? '' : `${name}: `;
+  const { name, score, computer } = isOver(state) ? state.players[winner ?? 0] : currentPlayer(state);
+  const alone = hasComputer(state) && !computer;
+  const address = alone ? '' : `${name}: `;
+  const say = (text: string) => (alone ? capitalize(text) : `${address}${text}`);
   switch (phase) {
     case 'clearing':
-      return isSolo(state) ? 'Next turn…' : `${name}, it is your turn.`;
+      if (computer) return 'It is the computer’s turn.';
+      return alone ? 'It is your turn.' : `${name}, it is your turn.`;
     case 'drawn':
-      return throwable
-        ? `${address}drag to shake, let go to throw.${describeChase(state)}`
-        : `${address}three dice in hand.${describeChase(state)}`;
+      return computer
+        ? say('shaking the dice…')
+        : `${say(describeShake(charge, draggable))}${describeChase(state)}`;
     case 'rolling':
-      return `${address}rolling dice…`;
+      return say('rolling dice…');
     case 'rolled':
       return `${address}${describeRoll(hand)}.${describeChase(state)}`;
     case 'busted':
       return brains > 0
-        ? `${address}shot three times. ${plural(brains, 'brain')} lost.`
-        : `${address}shot three times.`;
+        ? `${say('shot three times.')} ${plural(brains, 'brain')} lost.`
+        : say('shot three times.');
     case 'won':
-      return isSolo(state)
-        ? `You ate ${plural(score, 'brain')} in ${plural(round, 'turn')}.`
-        : `${plural(score, 'brain')} eaten in ${plural(round, 'round')}.`;
-    case 'lost':
-      return `You ate ${plural(score, 'brain')}. You needed ${WINNING_SCORE}.`;
+      return `${plural(score, 'brain')} eaten in ${plural(round, 'round')}.`;
     default:
-      return `${address}drawing dice…`;
+      return say('drawing dice…');
   }
 }
 
 function headlineOf(state: GameState) {
-  if (state.phase === 'lost') return 'Game over';
-  if (state.phase !== 'won') return null;
-  return isSolo(state) ? 'Victory' : `${state.players[state.winner ?? 0].name} wins`;
+  if (!isOver(state)) return null;
+  const { name, computer } = state.players[state.winner ?? 0];
+  return hasComputer(state) && !computer ? 'You win' : `${name} wins`;
 }
 
 interface Button {
   label: string;
-  action: Parameters<Act>[0];
+  action: Parameters<Act>[0] | 'shake';
   ready: boolean;
 }
 
@@ -87,40 +101,52 @@ function buttonsOf(state: GameState): Button[] {
     ];
   }
   const drawing = canDraw(state) || state.phase === 'sorting';
+  const human = !isComputerTurn(state);
   return [
     drawing
-      ? { label: 'DRAW', action: 'draw', ready: canDraw(state) }
-      : { label: 'ROLL', action: 'roll', ready: canRoll(state) },
-    { label: 'END TURN', action: 'endTurn', ready: canEndTurn(state) },
+      ? { label: 'DRAW', action: 'draw', ready: human && canDraw(state) }
+      : { label: 'SHAKE', action: 'shake', ready: human && canRoll(state) },
+    { label: 'END TURN', action: 'endTurn', ready: human && canEndTurn(state) },
   ];
 }
 
 interface ControlsProps {
   state: GameState;
   act: Act;
-  throwable: boolean;
+  grip: Grip;
+  onThrow: (seed: number) => void;
+  draggable: boolean;
 }
 
-export default function Controls({ state, act, throwable }: ControlsProps) {
+export default function Controls({ state, act, grip, onThrow, draggable }: ControlsProps) {
+  const charge = useSyncExternalStore(grip.subscribe, () => grip.charge);
+  const shakeButton = useShakeButton(grip, canRoll(state) && !isComputerTurn(state), onThrow);
   const headline = headlineOf(state);
 
   return (
     <footer className={style.controls}>
       <div role="status" className={style.status}>
         {headline && <h2>{headline}</h2>}
-        <p>{describe(state, throwable)}</p>
+        <p>{describe(state, charge, draggable)}</p>
       </div>
       <div className="buttons">
         {buttonsOf(state).map(({ label, action, ready }, i) => (
           <button
             key={i}
             type="button"
-            className={i === 0 ? 'btn primary' : 'btn'}
+            className={[
+              'btn',
+              i === 0 && 'primary',
+              action === 'shake' && style.shake,
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            style={action === 'shake' ? ({ '--charge': charge } as CSSProperties) : undefined}
             aria-disabled={!ready}
             autoFocus={i === 0}
-            onClick={() => ready && act(action)}
+            {...(action === 'shake' ? shakeButton : { onClick: () => ready && act(action) })}
           >
-            {label}
+            {action === 'shake' && ready && charge > 0 ? 'LET GO' : label}
           </button>
         ))}
       </div>

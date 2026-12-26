@@ -1,12 +1,17 @@
-import { Suspense, lazy, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Suspense, lazy, useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Controls from './components/Controls/Controls';
 import FlatDice from './components/FlatDice/FlatDice';
 import Hud from './components/Hud/Hud';
 import RulesDialog from './components/RulesDialog/RulesDialog';
 import Setup from './components/Setup/Setup';
-import { canRoll } from './game/rules';
-import { useGame } from './game/useGame';
+import { canRoll, isComputerTurn } from './game/rules';
+import { useComputer } from './game/useComputer';
+import { FLAT_ROLL_MS, randomFaces, useGame } from './game/useGame';
 import SceneBoundary from './scene/SceneBoundary';
+import { createGrip } from './scene/grip';
+
+const STILL_ROLL_MS = 400;
+const LOOK_MS = 250;
 
 const Scene = lazy(() => import('./scene/Scene'));
 
@@ -49,30 +54,41 @@ function useInsets() {
 }
 
 export default function App() {
-  const [state, act, throwDice] = useGame();
+  const [state, act, roll] = useGame();
+  const [grip] = useState(createGrip);
   const [in3D, setIn3D] = useState(hasWebGL);
   const [rulesOpen, setRulesOpen] = useState(false);
   const { top, bottom, insets } = useInsets();
   const still = useSyncExternalStore(watchReducedMotion, () => reducedMotion.matches);
+  const throwDice = useCallback(
+    (seed: number) => {
+      const toss = grip.toss();
+      if (toss) roll(toss.faces, still ? STILL_ROLL_MS : toss.ms + LOOK_MS);
+      else roll(randomFaces(seed), FLAT_ROLL_MS);
+    },
+    [grip, roll, still],
+  );
+  useComputer(state, act, throwDice, grip);
 
   const playing = state.phase !== 'idle';
   const openRules = () => setRulesOpen(true);
   const quit = () => {
+    grip.cancel();
     setRulesOpen(false);
     act('reset');
   };
 
   return (
     <>
-      <div className={canRoll(state) ? 'stage grabbable' : 'stage'}>
+      <div className={canRoll(state) && !isComputerTurn(state) ? 'stage grabbable' : 'stage'}>
         {in3D ? (
           <SceneBoundary onFail={() => setIn3D(false)}>
             <Suspense fallback={null}>
-              <Scene state={state} insets={insets} still={still} onThrow={throwDice} />
+              <Scene state={state} insets={insets} still={still} grip={grip} onThrow={throwDice} />
             </Suspense>
           </SceneBoundary>
         ) : (
-          <FlatDice state={state} />
+          <FlatDice state={state} grip={grip} />
         )}
       </div>
       <div ref={top}>
@@ -80,7 +96,7 @@ export default function App() {
       </div>
       <div ref={bottom}>
         {playing ? (
-          <Controls state={state} act={act} throwable={in3D} />
+          <Controls state={state} act={act} grip={grip} onThrow={throwDice} draggable={in3D} />
         ) : (
           <Setup onStart={(names) => act('start', names)} onRules={openRules} />
         )}

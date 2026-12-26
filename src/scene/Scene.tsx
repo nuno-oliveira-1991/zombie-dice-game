@@ -1,4 +1,4 @@
-import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, use, useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import {
   Color,
@@ -13,17 +13,19 @@ import {
 import type { PerspectiveCamera, SpotLight } from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { ALL_DICE, COLORS, FACES, canRoll } from '../game/rules';
+import { ALL_DICE, COLORS, FACES, canRoll, isComputerTurn, isOver } from '../game/rules';
 import type { Color as DieColor, DieState, Face, GameState, Phase } from '../game/rules';
 import Die from './Die';
 import type { Place } from './Die';
 import Grab from './Grab';
+import Shaker from './Shaker';
 import Street from './Street';
-import { createGrip } from './grip';
 import type { Grip } from './grip';
-import { HOLD_HEIGHT, chooseLayout, framePoints } from './layout';
+import { chooseLayout, framePoints } from './layout';
 import type { Layout } from './layout';
 import { DIE_RADIUS, DIE_SIZE } from './motion';
+import { createTable } from './table';
+import type { Table } from './table';
 import { createFaceTexture } from './textures';
 
 const NIGHT = '#0d100f';
@@ -90,9 +92,10 @@ interface DiceProps {
   layout: Layout;
   still: boolean;
   grip: Grip;
+  table: Table;
 }
 
-function Dice({ state, layout, still, grip }: DiceProps) {
+function Dice({ state, layout, still, grip, table }: DiceProps) {
   const textures = useLoader(TextureLoader, SYMBOL_URLS);
   const materials = useMemo(() => createMaterials(textures.map((t) => t.image)), [textures]);
   const located = locateDice(state);
@@ -110,6 +113,7 @@ function Dice({ state, layout, still, grip }: DiceProps) {
         materials={materials[color]}
         still={still}
         grip={grip}
+        table={table}
       />
     );
   });
@@ -223,6 +227,8 @@ function StreetLamp({ phase }: { phase: Phase }) {
       penumbra={0.9}
       castShadow
       shadow-mapSize={[2048, 2048]}
+      shadow-camera-near={6}
+      shadow-camera-far={40}
       shadow-bias={-0.0004}
       shadow-normalBias={0.02}
     />
@@ -233,29 +239,38 @@ interface SceneProps {
   state: GameState;
   insets: Insets;
   still: boolean;
+  grip: Grip;
   onThrow: (seed: number) => void;
 }
 
-function World({ state, insets, still, onThrow }: SceneProps) {
+function World({ state, insets, still, grip, onThrow }: SceneProps) {
   use(fontReady);
-  const [grip] = useState(createGrip);
   const width = useThree((three) => three.size.width);
   const height = useThree((three) => three.size.height);
   const layout = chooseLayout(width, height);
+  const table = useMemo(() => createTable(layout.pit), [layout]);
+  useEffect(() => grip.equip(table.toss), [grip, table]);
+  const beaten = isOver(state) && state.players[state.winner ?? 0].computer;
   return (
     <>
       <CameraRig layout={layout} insets={insets} still={still} />
       <Reflections />
       <hemisphereLight args={['#a9c4d6', '#1b1d1a', 0.55]} />
-      <StreetLamp phase={state.phase} />
+      <StreetLamp phase={beaten ? 'busted' : state.phase} />
       <Street layout={layout} />
-      <Dice state={state} layout={layout} still={still} grip={grip} />
-      <Grab grip={grip} ready={canRoll(state)} height={HOLD_HEIGHT} onThrow={onThrow} />
+      <Shaker grip={grip} table={table} layout={layout} still={still} />
+      <Dice state={state} layout={layout} still={still} grip={grip} table={table} />
+      <Grab
+        grip={grip}
+        ready={canRoll(state) && !isComputerTurn(state)}
+        layout={layout}
+        onThrow={onThrow}
+      />
     </>
   );
 }
 
-export default function Scene({ state, insets, still, onThrow }: SceneProps) {
+export default function Scene({ state, insets, still, grip, onThrow }: SceneProps) {
   return (
     <Canvas
       shadows="percentage"
@@ -267,7 +282,7 @@ export default function Scene({ state, insets, still, onThrow }: SceneProps) {
       <color attach="background" args={[NIGHT]} />
       <fog attach="fog" args={[NIGHT, 20, 40]} />
       <Suspense fallback={null}>
-        <World state={state} insets={insets} still={still} onThrow={onThrow} />
+        <World state={state} insets={insets} still={still} grip={grip} onThrow={onThrow} />
       </Suspense>
     </Canvas>
   );

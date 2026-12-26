@@ -1,11 +1,19 @@
+import { useSyncExternalStore } from 'react';
 import { faceOf } from '../../game/rules';
 import type { GameState } from '../../game/rules';
+import type { Grip } from '../../scene/grip';
 import style from './flat-dice.module.css';
 
-export default function FlatDice({ state: { phase, hand } }: { state: GameState }) {
+interface FlatDiceProps {
+  state: GameState;
+  grip: Grip;
+}
+
+export default function FlatDice({ state: { phase, hand }, grip }: FlatDiceProps) {
+  const held = useSyncExternalStore(grip.subscribe, () => grip.held);
   const hidden = ['drawing', 'drawn', 'rolling'].includes(phase);
   return (
-    <div className={style.dice}>
+    <div className={held ? `${style.dice} ${style.held}` : style.dice}>
       {hand.map((die) =>
         hidden ? (
           <span key={die.id} className={`${style.die} ${style[die.color]}`} />

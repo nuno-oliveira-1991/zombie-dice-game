@@ -1,41 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
-import { chooseLayout, holdPoint, landingShift, rebound } from './layout.ts';
-import { createRoll, faceUp, rollPose } from './motion.ts';
+import { WALL, chooseLayout, holdPoint, slotPosition } from './layout.ts';
 
-test('the hardest throws stay clear of the bucket and of the dice set aside', () => {
-  const position = new Vector3();
-  const quaternion = new Quaternion();
-  for (const layout of [chooseLayout(1280, 800), chooseLayout(390, 844)]) {
-    for (let step = 0; step < 32; step++) {
-      const angle = (step / 32) * 2 * Math.PI;
-      const thrown = { x: Math.cos(angle) * 9, z: Math.sin(angle) * 9 };
-      const shift = landingShift(thrown);
-      for (const [x, z] of [[-9, -9], [-9, 9], [9, -9], [9, 9], [0, 0]]) {
-        const hold = holdPoint(layout, { x, z });
-        for (const [slot, dx, dz] of [[0, -0.75, 0.25], [1, 0, -0.75], [2, 0.75, 0.25]]) {
-          const from = new Vector3(hold.x + dx, 2.2, hold.z + dz);
-          const to = new Vector3(
-            (slot - 1) * layout.spacing + shift.x,
-            0.5,
-            layout.rest.z + shift.z,
-          );
-          const launch = { x: thrown.x * 1.51, z: thrown.z * 1.51 };
-          const roll = createRoll(from, new Quaternion(), to, faceUp(slot), launch);
-          for (let t = 0; t <= 1; t += 0.02) {
-            rollPose(t, roll, position, quaternion);
-            const free = position.clone();
-            rebound(position, layout);
-            assert.ok(Math.abs(position.x) <= 2.7);
-            assert.ok(position.z >= layout.cup.z + 1.7 && position.z <= 2.7);
-            if (t === 0) assert.ok(position.distanceTo(free) < 1e-9);
-          }
-          rollPose(1, roll, position, quaternion);
-          rebound(position, layout);
-          assert.ok(position.distanceTo(to) < 1e-6);
-        }
-      }
+const LAYOUTS = [chooseLayout(1280, 800), chooseLayout(390, 844)];
+const BUCKET_RADIUS = 1.1;
+
+test('the scoring areas sit on each side of the bucket, clear of it and not hidden by the pit', () => {
+  for (const { brains, shots, cup, pit, elevation } of LAYOUTS) {
+    assert.ok(brains.x + brains.width / 2 <= cup.x - BUCKET_RADIUS);
+    assert.ok(shots.x - shots.width / 2 >= cup.x + BUCKET_RADIUS);
+    const back = pit.z - pit.halfDepth - WALL.thickness;
+    assert.ok(cup.z + BUCKET_RADIUS <= back);
+    const hidden = WALL.height / Math.tan((elevation * Math.PI) / 180);
+    [brains, shots].forEach(({ z, depth }) => assert.ok(z + depth / 2 <= back - hidden));
+  }
+});
+
+test('every die that can be set aside has a spot of its own', () => {
+  for (const { brains, shots } of LAYOUTS) {
+    assert.equal(slotPosition(brains, 9).layer, 0);
+    assert.equal(slotPosition(shots, 1).layer, 0);
+  }
+});
+
+test('the hand never leaves the pit', () => {
+  for (const layout of LAYOUTS) {
+    const { pit } = layout;
+    for (const [x, z] of [[-99, -99], [99, 99], [-99, 99], [99, -99]]) {
+      const hand = holdPoint(layout, { x, z });
+      assert.ok(Math.abs(hand.x - pit.x) < pit.halfWidth - 1);
+      assert.ok(Math.abs(hand.z - pit.z) < pit.halfDepth - 1);
     }
   }
 });

@@ -54,17 +54,8 @@
     color: var(--night);
   }
 
-  li[aria-current] small {
-    color: inherit;
-  }
-
   .out {
     opacity: 0.45;
-  }
-
-  small {
-    color: var(--paint-dim);
-    font-size: 0.875rem;
   }
 }
 

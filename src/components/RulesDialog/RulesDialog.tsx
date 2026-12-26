@@ -5,7 +5,6 @@ import {
   COLORS,
   FACES,
   MAX_PLAYERS,
-  SOLO_TURNS,
   WINNING_SCORE,
   countFace,
 } from '../../game/rules';
@@ -71,8 +70,9 @@ export default function RulesDialog({ open, onClose, onQuit }: RulesDialogProps)
       </p>
       <ol>
         <li>
-          Draw three dice from the bucket without choosing, then roll them: drag to shake them and
-          let go to throw, or press ROLL. Your throw changes the result, but never the odds.
+          Draw three dice from the bucket without choosing, then shake them: drag them around, or
+          hold SHAKE. Then let go: a bare shake drops them, and the fuller the meter, the harder
+          they are thrown into the pit. Every face is as likely, however you throw.
         </li>
         <li>
           <strong>Brains</strong> are set aside to score. <strong>Shots</strong> are set aside
@@ -96,8 +96,8 @@ export default function RulesDialog({ open, onClose, onQuit }: RulesDialogProps)
         ahead. The winner starts the next game.
       </p>
       <p>
-        The original is for two or more players. This version takes up to {MAX_PLAYERS}, and adds a
-        solo challenge: {WINNING_SCORE} brains in {SOLO_TURNS} turns.
+        The original is for two or more players. This version takes up to {MAX_PLAYERS}, and if you
+        play alone, the computer is your opponent. It follows the same rules, with the same odds.
       </p>
 
       <h3>The dice</h3>

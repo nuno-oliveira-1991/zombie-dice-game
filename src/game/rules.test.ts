@@ -4,16 +4,17 @@ import {
   ALL_DICE,
   FACES,
   MAX_PLAYERS,
-  SOLO_TURNS,
   cleanNames,
   currentPlayer,
   faceOf,
   initialState,
+  isComputerTurn,
   isFinalRound,
   reducer,
 } from './rules.ts';
 import type { Action, Color, GameState } from './rules.ts';
 
+const toFaces = (randoms: number[]) => randoms.map((r) => Math.floor(r * 6));
 const BRAINS = [0, 0, 0];
 const SHOTS = [0.99, 0.99, 0.99];
 const ESCAPES = [0.6, 0.6, 0.6];
@@ -22,7 +23,8 @@ const advance = (state: GameState, randoms = BRAINS) =>
   reducer(state, { type: 'advance', from: state.phase, randoms });
 const toHand = (state: GameState) => advance(advance(state));
 const start = (...names: string[]) => toHand(reducer(initialState, { type: 'start', names }));
-const roll = (state: GameState, randoms: number[]) => advance(reducer(state, { type: 'roll', randoms }));
+const roll = (state: GameState, randoms: number[]) => 
+  advance(reducer(state, { type: 'roll', faces: toFaces(randoms), ms: 0 }));
 const draw = (state: GameState) => reducer(state, { type: 'draw' });
 const drawAgain = (state: GameState) => toHand(draw(state));
 const endTurn = (state: GameState) => reducer(state, { type: 'endTurn' });
@@ -173,13 +175,26 @@ test('the winner starts the rematch with everybody back at zero', () => {
   assertAllDicePresent(again);
 });
 
-test('a solo game is won at 13 brains and lost after ten turns', () => {
-  const won = takeTurn(withScores(start('Ana'), [10]), BRAINS);
-  assert.equal(won.phase, 'won');
+test('a single player plays against the computer', () => {
   let state = start('Ana');
-  for (let i = 1; i < SOLO_TURNS; i++) state = takeTurn(state, ESCAPES);
-  assert.equal(state.round, SOLO_TURNS);
-  assert.equal(takeTurn(state, ESCAPES).phase, 'lost');
+  assert.deepEqual(
+    state.players.map(({ name, computer }) => [name, computer]),
+    [['Ana', false], ['Computer', true]],
+  );
+  assert.equal(isComputerTurn(state), false);
+  state = takeTurn(withScores(state, [10, 11]), BRAINS);
+  assert.equal(isComputerTurn(state), true);
+  assert.equal(isFinalRound(state), true);
+  state = takeTurn(state, BRAINS);
+  assert.equal(state.phase, 'won');
+  assert.equal(state.winner, 1);
+  assert.equal(isComputerTurn(state), false);
+  const again = reducer(state, { type: 'start' });
+  assert.equal(isComputerTurn(again), true);
+});
+
+test('there is no computer when people play together', () => {
+  assert.ok(start('Ana', 'Rui').players.every(({ computer }) => !computer));
 });
 
 test('clicks and stale timers in the wrong phase do nothing', () => {
@@ -199,11 +214,8 @@ test('no dice are lost and every hand is full in random play', () => {
     for (let i = 0; i < 20000; i++) {
       const type = types[Math.floor(Math.random() * types.length)];
       const before = state.phase;
-      state = reducer(state, {
-        type,
-        from: state.phase,
-        randoms: [Math.random(), Math.random(), Math.random()],
-      });
+      const randoms = [Math.random(), Math.random(), Math.random()];
+      state = reducer(state, { type, from: state.phase, randoms, faces: toFaces(randoms), ms: 0 });
       if (state.phase === 'won' && before !== 'won') finished += 1;
       if (state.phase === 'drawn') assert.equal(state.hand.length, 3);
       assertAllDicePresent(state);

@@ -86,22 +86,22 @@ export function createZoneTexture(
   { label, cols, rows, cell, labelHeight, width, depth }: ZoneLayout,
   color: string,
 ) {
-  const scale = 130;
+  const scale = 200;
   const [canvas, ctx] = createCanvas(Math.round(width * scale), Math.round(depth * scale));
   ctx.scale(scale, scale);
   ctx.fillStyle = color;
   ctx.strokeStyle = color;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = '0.92px "Saira Stencil One"';
-  ctx.fillText(label, width / 2, labelHeight / 2 + 0.06, width - 0.2);
+  ctx.font = `${labelHeight * 0.9}px "Saira Stencil One"`;
+  ctx.fillText(label, width / 2, labelHeight / 2 + 0.05, width - 0.1);
 
   const left = (width - cols * cell) / 2;
   const top = depth - left - rows * cell;
-  ctx.lineWidth = 0.07;
+  ctx.lineWidth = 0.045;
   for (let row = 0; row < rows; row++) {
     for (let col = 0; col < cols; col++) {
-      ctx.strokeRect(left + col * cell + 0.05, top + row * cell + 0.05, cell - 0.1, cell - 0.1);
+      ctx.strokeRect(left + col * cell + 0.04, top + row * cell + 0.04, cell - 0.08, cell - 0.08);
     }
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -115,5 +115,40 @@ export function createRoadLineTexture() {
   ctx.fillRect(0, 4, 2048, 20);
   ctx.fillRect(0, 40, 2048, 20);
   wearOff(ctx, 2048, 64, 0.03);
+  return toTexture(canvas);
+}
+
+export function createHazardTexture(length: number) {
+  const height = 64;
+  const width = Math.round(length * 180);
+  const [canvas, ctx] = createCanvas(width, height);
+  ctx.fillStyle = '#d9a520';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#1b1c1a';
+  for (let x = -height; x < width; x += 128) {
+    ctx.beginPath();
+    ctx.moveTo(x, height);
+    ctx.lineTo(x + height, 0);
+    ctx.lineTo(x + height + 64, 0);
+    ctx.lineTo(x + 64, height);
+    ctx.fill();
+  }
+  wearOff(ctx, width, height, 0.02);
+  ctx.globalCompositeOperation = 'destination-over';
+  ctx.fillStyle = '#77756c';
+  ctx.fillRect(0, 0, width, height);
+  return toTexture(canvas);
+}
+
+export function createFeltTexture() {
+  const size = 512;
+  const [canvas, ctx] = createCanvas(size);
+  ctx.fillStyle = '#7d827c';
+  ctx.fillRect(0, 0, size, size);
+  for (let i = 0; i < 9000; i++) {
+    const light = 95 + Math.random() * 60;
+    ctx.fillStyle = `rgba(${light}, ${light}, ${light}, 0.35)`;
+    ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 3, 1);
+  }
   return toTexture(canvas);
 }
